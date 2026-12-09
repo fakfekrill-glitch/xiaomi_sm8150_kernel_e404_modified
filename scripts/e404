@@ -52,6 +52,7 @@ show_usage() {
         "  e404 fc [0|1]        Show or toggle Force 6A Fast Charge" \
         "  e404 fas [0|1]       Show or toggle Frame Aware Scaling (FAS)" \
         "  e404 game [0|1]      Show or toggle Novatek gaming touch profile" \
+        "  e404 check           Show kernel stealth, PSI, I/O, GPU & ZRAM checks" \
         "  e404 -h              Show this help"
 }
 
@@ -377,6 +378,13 @@ render_fetch() {
         "0x0000"|"0") MGLRU_STR="Disabled ($MGLRU)" ;;
         *) MGLRU_STR="Enabled ($MGLRU)" ;;
     esac
+    IO_SCHED=$(extract_comp_algo /sys/block/sda/queue/scheduler)
+    [ -z "$IO_SCHED" ] && IO_SCHED=$(read_val /sys/block/sda/queue/scheduler | sed -n 's/.*\[\([^]]*\)\].*/\1/p')
+    ABOOST=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adrenoboost)
+    ABOOST_STR=""
+    [ -n "$ABOOST" ] && ABOOST_STR=" | ABoost=${ABOOST}"
+    IO_STR=""
+    [ -n "$IO_SCHED" ] && IO_STR=" | IO=${IO_SCHED}"
 
     printf '%s\n' \
         "" \
@@ -392,7 +400,7 @@ render_fetch() {
         "                            ${W}MAC Addr:${N} ${MAC_ADDR}" \
         "                            ${W}Battery :${N} ${BAT_CAP:-?}% (${BAT_STATUS:-?}, ${BAT_HEALTH:-?}) ${BAT_TEMP} | ${BAT_VOLT} | ${BAT_CURR} mA${BAT_LIFE}" \
         "                            ${W}Charging:${N} ${CHG_STR}" \
-        "                            ${W}Tuning  :${N} TCP=${TCP_CC} | FastChg=${FC_STR} | FAS=${FAS_STR}${GAME_STR} | MGLRU=${MGLRU_STR}"
+        "                            ${W}Tuning  :${N} TCP=${TCP_CC} | FastChg=${FC_STR} | FAS=${FAS_STR}${GAME_STR}${ABOOST_STR}${IO_STR} | MGLRU=${MGLRU_STR}"
     [ -n "$WATCH_HINT" ] && printf '%s\n' "                            ${C}${WATCH_HINT}${N}"
     printf '\n'
 }
@@ -482,62 +490,129 @@ handle_ram() {
     esac
 }
 
+set_io_sched() {
+    sched_node="/sys/block/sda/queue/scheduler"
+    target="$1"
+    [ -w "$sched_node" ] || return 0
+    avail=$(cat "$sched_node" 2>/dev/null)
+    case " $avail " in
+        *" $target "*|*" [$target] "*)
+            printf '%s' "$target" > "$sched_node" 2>/dev/null || true
+            ;;
+    esac
+}
+
 handle_profile() {
     fas_node="/sys/kernel/e404/fas"
+    fas_prof_node="/sys/module/fas/parameters/fas_profile"
     ov_node="/sys/kernel/e404/lyb/override"
     gm_node="/sys/kernel/e404/lyb/touch_game_mode"
     am_node="/sys/kernel/e404/lyb/touch_active_mode"
     gpu_idle="/sys/class/kgsl/kgsl-3d0/idle_timer"
+    kgsl_zero="/sys/kernel/e404/kgsl_skip_zeroing"
+    idler_node="/sys/module/governor_msm_adreno_tz/parameters/adreno_idler_active"
+    boost_node="/sys/module/governor_msm_adreno_tz/parameters/adrenoboost"
 
     if [ -z "$1" ]; then
         cur_fas=$(read_val "$fas_node")
+        cur_fp=$(read_val "$fas_prof_node")
         cur_ov=$(read_val "$ov_node")
         cur_gm=$(read_val "$gm_node")
         cur_idle=$(read_val "$gpu_idle")
-        if [ "$cur_fas" = "0" ] && [ "$cur_gm" != "1" ]; then
+        cur_ab=$(read_val "$boost_node")
+        cur_idler=$(read_val "$idler_node")
+        if [ "$cur_fas" = "0" ] || [ "$cur_fp" = "0" ]; then
             prof="battery"
-        elif [ "$cur_fas" = "1" ] && [ "$cur_ov" = "2" ] && [ "$cur_gm" = "1" ]; then
+        elif [ "$cur_fas" = "1" ] && { [ "$cur_fp" = "2" ] || { [ "$cur_ov" = "2" ] && [ "$cur_gm" = "1" ]; }; }; then
             prof="performance"
         elif [ "$cur_fas" = "1" ]; then
             prof="balanced"
         else
             prof="custom"
         fi
-        printf 'Profile: %s (FAS=%s | GameTouch=%s | GPU idle_timer=%sms)\n' \
-            "$prof" "${cur_fas:-N/A}" "${cur_gm:-N/A}" "${cur_idle:-N/A}"
+        printf 'Profile: %s (FAS=%s[%s] | GameTouch=%s | GPU idle=%sms, Idler=%s, ABoost=%s)\n' \
+            "$prof" "${cur_fas:-N/A}" "${cur_fp:-1}" "${cur_gm:-N/A}" "${cur_idle:-N/A}" "${cur_idler:-N/A}" "${cur_ab:-N/A}"
         return 0
     fi
 
     case "$1" in
         battery|bat)
-            write_node "$fas_node" "0" "FAS Boost" || return 1
+            write_node "$fas_node" "1" "FAS Boost" || return 1
+            [ -e "$fas_prof_node" ] && write_node "$fas_prof_node" "0" "FAS Profile"
             write_node "$ov_node" "0" "Touch Override" || return 1
             write_node "$gm_node" "0" "Touch Game Mode" || return 1
             write_node "$am_node" "0" "Touch Active Mode" || return 1
+            [ -e "$idler_node" ] && write_node "$idler_node" "Y" "Adreno Idler"
+            [ -e "$boost_node" ] && write_node "$boost_node" "0" "AdrenoBoost"
+            [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "0" "KGSL Skip Zeroing"
             [ -e "$gpu_idle" ] && write_node "$gpu_idle" "50" "GPU Idle Timer"
-            printf 'Profile applied: Battery (FAS=0, GamingTouch=0, GPU idle=50ms)\n'
+            set_io_sched "mq-deadline"
+            printf 'Profile applied: Battery (FAS=Battery, Idler=1, ABoost=0, GPU idle=50ms)\n'
             ;;
         balanced|bal)
             write_node "$fas_node" "1" "FAS Boost" || return 1
+            [ -e "$fas_prof_node" ] && write_node "$fas_prof_node" "1" "FAS Profile"
             write_node "$ov_node" "0" "Touch Override" || return 1
             write_node "$gm_node" "0" "Touch Game Mode" || return 1
             write_node "$am_node" "0" "Touch Active Mode" || return 1
+            [ -e "$idler_node" ] && write_node "$idler_node" "Y" "Adreno Idler"
+            [ -e "$boost_node" ] && write_node "$boost_node" "0" "AdrenoBoost"
+            [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "0" "KGSL Skip Zeroing"
             [ -e "$gpu_idle" ] && write_node "$gpu_idle" "80" "GPU Idle Timer"
-            printf 'Profile applied: Balanced (FAS=1, GamingTouch=0, GPU idle=80ms)\n'
+            set_io_sched "kyber"
+            printf 'Profile applied: Balanced (FAS=Balanced, Idler=1, ABoost=0, IO=kyber)\n'
             ;;
-        performance|perf)
+        performance|perf|gaming|game)
             write_node "$fas_node" "1" "FAS Boost" || return 1
+            [ -e "$fas_prof_node" ] && write_node "$fas_prof_node" "2" "FAS Profile"
             write_node "$ov_node" "2" "Touch Override" || return 1
             write_node "$gm_node" "1" "Touch Game Mode" || return 1
             write_node "$am_node" "1" "Touch Active Mode" || return 1
+            [ -e "$idler_node" ] && write_node "$idler_node" "N" "Adreno Idler"
+            [ -e "$boost_node" ] && write_node "$boost_node" "2" "AdrenoBoost"
+            [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "1" "KGSL Skip Zeroing"
             [ -e "$gpu_idle" ] && write_node "$gpu_idle" "120" "GPU Idle Timer"
-            printf 'Profile applied: Performance (FAS=1, GamingTouch=1, GPU idle=120ms)\n'
+            set_io_sched "kyber"
+            printf 'Profile applied: Performance/Gaming (FAS=Gaming, ABoost=2, Touch=1, IO=kyber)\n'
             ;;
         *)
             printf 'Unknown profile: %s (use battery, balanced, or performance)\n' "$1" >&2
             return 1
             ;;
     esac
+}
+
+handle_check() {
+    SE_STATE="Unknown"
+    [ -r /sys/fs/selinux/enforce ] && SE_RAW=$(read_val /sys/fs/selinux/enforce) && {
+        [ "$SE_RAW" = "1" ] && SE_STATE="Enforcing" || SE_STATE="Permissive"
+    }
+    PSI_MEM=$(sed -n 's/^some //p' /proc/pressure/memory 2>/dev/null)
+    IO_SCHED=$(read_val /sys/block/sda/queue/scheduler)
+    IO_RA=$(read_val /sys/block/sda/queue/read_ahead_kb)
+    IO_ROT=$(read_val /sys/block/sda/queue/rotational)
+    BPF_UNPRIV=$(read_val /proc/sys/kernel/unprivileged_bpf_disabled)
+    ZRAM_ALG=$(read_val /sys/block/zram0/comp_algorithm)
+    ZRAM_BD=$(read_val /sys/block/zram0/backing_dev)
+    MGLRU_EN=$(read_val /sys/kernel/mm/lru_gen/enabled)
+    MGLRU_TTL=$(read_val /sys/kernel/mm/lru_gen/min_ttl_ms)
+    ABOOST=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adrenoboost)
+    A_IDLER=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adreno_idler_active)
+    FAS_PROF=$(read_val /sys/module/fas/parameters/fas_profile)
+    FC_EN=$(read_val /sys/kernel/fast_charge/force_fast_charge)
+
+    printf '%s\n' \
+        "" \
+        "${C}E404 SYSTEM & STEALTH DIAGNOSTICS${N}" \
+        "  ${W}Kernel    :${N} $(uname -r)" \
+        "  ${W}SELinux   :${N} ${SE_STATE} | unpriv_bpf_disabled=${BPF_UNPRIV:-N/A}" \
+        "  ${W}MGLRU     :${N} enabled=${MGLRU_EN:-N/A} min_ttl=${MGLRU_TTL:-N/A}ms" \
+        "  ${W}PSI Mem   :${N} ${PSI_MEM:-N/A}" \
+        "  ${W}ZRAM      :${N} ${ZRAM_ALG:-N/A} (writeback=${ZRAM_BD:-none})" \
+        "  ${W}UFS sda   :${N} ${IO_SCHED:-N/A} | ra=${IO_RA:-N/A}KB | rot=${IO_ROT:-N/A}" \
+        "  ${W}CPU / GPU :${N} FAS_prof=${FAS_PROF:-N/A} | AdrenoIdler=${A_IDLER:-N/A} | ABoost=${ABOOST:-N/A}" \
+        "  ${W}TurboChg  :${N} force_fast_charge=${FC_EN:-N/A} (6A/33W)" \
+        ""
 }
 
 watch_loop() {
@@ -553,10 +628,11 @@ case "$1" in
     "") render_fetch "" ;;
     -w|--watch|watch) watch_loop ;;
     ram) handle_ram "$2" ;;
-    profile) handle_profile "$2" ;;
+    profile|prof) handle_profile "$2" ;;
     fc) handle_fc "$2" ;;
     fas) handle_fas "$2" ;;
     game) handle_game "$2" ;;
+    check|status) handle_check ;;
     -h|--help|help) show_usage ;;
     *)
         printf 'Unknown option: %s\n' "$1" >&2

@@ -20,7 +20,7 @@
 #include <linux/uaccess.h>
 #include <linux/mm_inline.h>
 #include <linux/ctype.h>
-#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+#if defined(CONFIG_KSU_SUSFS_SUS_KSTAT) || defined(CONFIG_KSU_SUSFS_SUS_MAP)
 #include <linux/susfs_def.h>
 #endif
 
@@ -434,6 +434,12 @@ done:
 
 static int show_map(struct seq_file *m, void *v, int is_pid)
 {
+	struct vm_area_struct *vma = v;
+
+	if (susfs_is_hidden_sus_map_file(vma->vm_file)) {
+		m_cache_vma(m, vma);
+		return 0;
+	}
 	show_map_vma(m, v, is_pid);
 	m_cache_vma(m, v);
 	return 0;
@@ -846,6 +852,22 @@ static int show_smap(struct seq_file *m, void *v, int is_pid)
 		mss = &mss_stack;
 	}
 
+	if (susfs_is_hidden_sus_map_file(vma->vm_file)) {
+		if (!rollup_mode) {
+			m_cache_vma(m, vma);
+			return 0;
+		}
+		if (!last_vma) {
+			m_cache_vma(m, vma);
+			return SEQ_SKIP;
+		}
+		show_vma_header_prefix(
+			m, mss->first_vma_start, vma->vm_end, 0, 0, 0, 0);
+		seq_pad(m, ' ');
+		seq_puts(m, "[rollup]\n");
+		goto rollup_stats;
+	}
+
 	smaps_walk.private = mss;
 
 #ifdef CONFIG_SHMEM
@@ -907,7 +929,7 @@ static int show_smap(struct seq_file *m, void *v, int is_pid)
 			   vma_kernel_pagesize(vma) >> 10,
 			   vma_mmu_pagesize(vma) >> 10);
 
-
+rollup_stats:
 	if (!rollup_mode || last_vma)
 		seq_printf(m,
 			   "Rss:            %8lu kB\n"

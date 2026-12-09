@@ -17,6 +17,7 @@
 #include <linux/cpufreq.h>
 #include <linux/cpu.h>
 #include <linux/ktime.h>
+#include <linux/moduleparam.h>
 #include <linux/slab.h>
 #include <linux/input.h>
 #include <linux/atomic.h>
@@ -35,6 +36,12 @@ struct fas_cpu_sync {
  * Fixed boost window for input events, in ms.
  */
 static unsigned int fas_input_boost_ms = 50;
+module_param(fas_input_boost_ms, uint, 0644);
+static bool fas_big_prime_boost = true;
+module_param(fas_big_prime_boost, bool, 0644);
+/* 0 = Battery, 1 = Balanced (default), 2 = Gaming */
+static unsigned int fas_profile = 1;
+module_param(fas_profile, uint, 0644);
 
 #define FAS_ADAPTIVE_MULT    14
 #define FAS_ADAPTIVE_MIN_MS  50
@@ -52,6 +59,7 @@ static struct delayed_work fas_cmdbatch_boost_rem;
 static u64 fas_last_input_time;
 static u64 fas_last_cmdbatch_time;
 static unsigned int fas_active_fps;
+static unsigned int fas_applied_profile = 1;
 static bool fas_input_active;
 static bool fas_cmdbatch_active;
 static bool fas_big_boosted;
@@ -91,16 +99,44 @@ static inline void fas_update_policy_online(void)
 	put_online_cpus();
 }
 
-static void fas_set_boost_min(unsigned int fps, bool boost_big_prime)
+static void fas_set_boost_min(unsigned int fps, bool boost_big_prime,
+			      unsigned int prof)
 {
 	unsigned int i;
 
 	for_each_possible_cpu(i) {
 		struct fas_cpu_sync *s = &per_cpu(fas_sync_info, i);
 
-		if (fps <= 90) {
+		if (prof == 0) {
+			/* Battery profile: Little-only mild floor */
+			if (i <= 3)
+				s->boost_min = (fps <= 90) ? 1171200 : 1401600;
+			else
+				s->boost_min = 0;
+		} else if (prof >= 2) {
+			/* Gaming profile: stronger Little + Big/Prime touch floors */
+			if (fps <= 90) {
+				if (i <= 3)
+					s->boost_min = 1612800;
+				else if (!boost_big_prime)
+					s->boost_min = (i <= 6) ? 710400 : 0;
+				else if (i <= 6)
+					s->boost_min = 1056000;
+				else
+					s->boost_min = 1228800;
+			} else {
+				if (i <= 3)
+					s->boost_min = 1804800;
+				else if (!boost_big_prime)
+					s->boost_min = (i <= 6) ? 825600 : 0;
+				else if (i <= 6)
+					s->boost_min = 1478400;
+				else
+					s->boost_min = 1612800;
+			}
+		} else if (fps <= 90) {
 			/*
-			 * Mild boost for 75-90Hz: Little 1.40 GHz; Big/Prime 825.6 MHz on touch
+			 * Balanced 75-90Hz: Little 1.40 GHz; Big/Prime 825.6 MHz on touch
 			 */
 			if (i <= 3)
 				s->boost_min = 1401600;
@@ -108,7 +144,7 @@ static void fas_set_boost_min(unsigned int fps, bool boost_big_prime)
 				s->boost_min = boost_big_prime ? 825600 : 0;
 		} else {
 			/*
-			 * 120Hz boost: maximize Little (1.80 GHz) and boost Big/Prime on touch
+			 * Balanced 120Hz: maximize Little (1.80 GHz) and boost Big/Prime on touch
 			 */
 			if (i <= 3)
 				s->boost_min = 1804800;
@@ -150,13 +186,15 @@ static void fas_apply_boost(unsigned int fps)
 	}
 
 	/* Keep Big and Prime cores boosted only during touch windows, not every GPU batch */
-	want_big = fas_input_active;
-	if (fps == fas_active_fps && want_big == fas_big_boosted)
+	want_big = fas_input_active && READ_ONCE(fas_big_prime_boost);
+	if (fps == fas_active_fps && want_big == fas_big_boosted &&
+	    READ_ONCE(fas_profile) == fas_applied_profile)
 		return;
 
 	fas_active_fps = fps;
 	fas_big_boosted = want_big;
-	fas_set_boost_min(fps, want_big);
+	fas_applied_profile = READ_ONCE(fas_profile);
+	fas_set_boost_min(fps, want_big, fas_applied_profile);
 	fas_update_policy_online();
 }
 
@@ -186,7 +224,9 @@ static void fas_do_input_boost(struct work_struct *work)
 	fas_input_active = true;
 	fas_apply_boost(fps);
 	mod_delayed_work(fas_wq, &fas_input_boost_rem,
-			 msecs_to_jiffies(fas_input_boost_ms));
+			 msecs_to_jiffies(clamp_t(unsigned int,
+						  READ_ONCE(fas_input_boost_ms),
+						  10U, 500U)));
 }
 
 static void fas_do_cmdbatch_boost_work_fn(struct work_struct *work)

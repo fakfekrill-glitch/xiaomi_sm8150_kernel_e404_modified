@@ -2321,6 +2321,10 @@ static int LZ4HC_compress_optimal(LZ4HC_CCtx_internal *ctx,
 #if defined(LZ4HC_HEAPMODE) && LZ4HC_HEAPMODE == 1
 	LZ4HC_optimal_t *const opt = (LZ4HC_optimal_t *)ALLOC(
 		sizeof(LZ4HC_optimal_t) * (LZ4_OPT_NUM + TRAILING_LITERALS));
+#elif defined(__KERNEL__)
+	LZ4HC_optimal_t *const opt = kmalloc(
+		sizeof(LZ4HC_optimal_t) * (LZ4_OPT_NUM + TRAILING_LITERALS),
+		GFP_NOWAIT | __GFP_NOWARN);
 #else
 	LZ4HC_optimal_t
 		opt[LZ4_OPT_NUM +
@@ -2339,7 +2343,7 @@ static int LZ4HC_compress_optimal(LZ4HC_CCtx_internal *ctx,
 	int ovoff = 0;
 
 	/* init */
-#if defined(LZ4HC_HEAPMODE) && LZ4HC_HEAPMODE == 1
+#if (defined(LZ4HC_HEAPMODE) && LZ4HC_HEAPMODE == 1) || defined(__KERNEL__)
 	if (opt == NULL)
 		goto _return_label;
 #endif
@@ -2734,6 +2738,8 @@ _return_label:
 #if defined(LZ4HC_HEAPMODE) && LZ4HC_HEAPMODE == 1
 	if (opt)
 		FREEMEM(opt);
+#elif defined(__KERNEL__)
+	kfree(opt);
 #endif
 	return retval;
 }

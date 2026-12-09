@@ -3,7 +3,7 @@
 # Makefile for the linux memory manager.
 #
 
-ccflags-y := -O2
+ccflags-y := -O3
 
 KASAN_SANITIZE_slab_common.o := n
 KASAN_SANITIZE_slab.o := n

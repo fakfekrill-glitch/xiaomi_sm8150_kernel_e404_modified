@@ -30,6 +30,9 @@
 #include <linux/audit.h>
 #include <linux/ipv6.h>
 #include <net/ipv6.h>
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs.h>
+#endif
 #include "avc.h"
 #include "avc_ss.h"
 #include "classmap.h"
@@ -165,6 +168,19 @@ static void avc_dump_av(struct audit_buffer *ab, u16 tclass, u32 av)
 	audit_log_format(ab, " }");
 }
 
+static inline const char *susfs_mask_avc_ctx(const char *ctx)
+{
+#ifdef CONFIG_KSU_SUSFS
+	if (ctx && READ_ONCE(susfs_avc_log_spoofing_enabled)) {
+		if (!strncmp(ctx, "u:r:ksu:", 8))
+			return "u:r:kernel:s0";
+		if (!strncmp(ctx, "u:object_r:ksu_file:", 20))
+			return "u:object_r:system_file:s0";
+	}
+#endif
+	return ctx;
+}
+
 /**
  * avc_dump_query - Display a SID pair and a class in human-readable form.
  * @ssid: source security identifier
@@ -182,7 +198,7 @@ static void avc_dump_query(struct audit_buffer *ab, struct selinux_state *state,
 	if (rc)
 		audit_log_format(ab, "ssid=%d", ssid);
 	else {
-		audit_log_format(ab, "scontext=%s", scontext);
+		audit_log_format(ab, "scontext=%s", susfs_mask_avc_ctx(scontext));
 		kfree(scontext);
 	}
 
@@ -190,7 +206,7 @@ static void avc_dump_query(struct audit_buffer *ab, struct selinux_state *state,
 	if (rc)
 		audit_log_format(ab, " tsid=%d", tsid);
 	else {
-		audit_log_format(ab, " tcontext=%s", scontext);
+		audit_log_format(ab, " tcontext=%s", susfs_mask_avc_ctx(scontext));
 		kfree(scontext);
 	}
 

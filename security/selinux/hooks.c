@@ -87,6 +87,9 @@
 #include <linux/bpf.h>
 #include <linux/kernfs.h>
 #include <linux/stringhash.h>	/* for hashlen_string() */
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#endif
 
 #include "avc.h"
 #include "objsec.h"
@@ -3441,6 +3444,34 @@ static int selinux_inode_removexattr(struct dentry *dentry, const char *name)
  *
  * Permission check is handled by selinux_inode_getxattr hook.
  */
+static int susfs_sanitize_app_selinux_ctx(char **ctx, u32 *len)
+{
+#ifdef CONFIG_KSU_SUSFS
+	const char *masked;
+	char *copy;
+
+	if (!*ctx || !susfs_is_current_app_uid())
+		return 0;
+
+	if (!strncmp(*ctx, "u:r:ksu:", 8) || !strcmp(*ctx, "u:r:ksu"))
+		masked = "u:r:kernel:s0";
+	else if (!strncmp(*ctx, "u:object_r:ksu_file:", 20) ||
+		 !strcmp(*ctx, "u:object_r:ksu_file"))
+		masked = "u:object_r:system_file:s0";
+	else
+		return 0;
+
+	copy = kstrdup(masked, GFP_KERNEL);
+	if (!copy)
+		return -ENOMEM;
+
+	kfree(*ctx);
+	*ctx = copy;
+	*len = strlen(masked) + 1;
+#endif
+	return 0;
+}
+
 static int selinux_inode_getsecurity(struct inode *inode, const char *name, void **buffer, bool alloc)
 {
 	u32 size;
@@ -3470,6 +3501,11 @@ static int selinux_inode_getsecurity(struct inode *inode, const char *name, void
 						&context, &size);
 	if (error)
 		return error;
+	error = susfs_sanitize_app_selinux_ctx(&context, &size);
+	if (error) {
+		kfree(context);
+		return error;
+	}
 	error = size;
 	if (alloc) {
 		*buffer = context;
@@ -6142,6 +6178,12 @@ static int selinux_getprocattr(struct task_struct *p,
 	error = security_sid_to_context(&selinux_state, sid, value, &len);
 	if (error)
 		return error;
+	error = susfs_sanitize_app_selinux_ctx(value, &len);
+	if (error) {
+		kfree(*value);
+		*value = NULL;
+		return error;
+	}
 	return len;
 
 bad:

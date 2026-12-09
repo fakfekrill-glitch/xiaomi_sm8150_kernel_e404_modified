@@ -31,6 +31,9 @@
 #include <linux/uaccess.h>
 #include <linux/kobject.h>
 #include <linux/ctype.h>
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#endif
 
 /* selinuxfs pseudo filesystem for exporting the security policy API.
    Based on the proc code and the fs/nfsd/nfsctl.c code. */
@@ -776,6 +779,34 @@ static const struct file_operations sel_transition_ops = {
 /*
  * Remaining nodes use transaction based IO methods like nfsd/nfsctl.c
  */
+#ifdef CONFIG_KSU_SUSFS
+static inline bool sel_ctx_contains_ksu(const char *ctx)
+{
+	const char *p;
+
+	if (!ctx)
+		return false;
+	p = strstr(ctx, ":ksu");
+	if (p && (p[4] == ':' || p[4] == '\0'))
+		return true;
+	p = strstr(ctx, ":ksu_file");
+	return p && (p[9] == ':' || p[9] == '\0');
+}
+
+static inline bool sel_app_hides_ksu_ctx(const char *s1, const char *s2)
+{
+	if (unlikely(susfs_is_current_app_uid()) &&
+	    (sel_ctx_contains_ksu(s1) || sel_ctx_contains_ksu(s2)))
+		return true;
+	return false;
+}
+#else
+static inline bool sel_app_hides_ksu_ctx(const char *s1, const char *s2)
+{
+	return false;
+}
+#endif
+
 static ssize_t sel_write_access(struct file *file, char *buf, size_t size);
 static ssize_t sel_write_create(struct file *file, char *buf, size_t size);
 static ssize_t sel_write_relabel(struct file *file, char *buf, size_t size);
@@ -915,6 +946,8 @@ static ssize_t sel_write_create(struct file *file, char *buf, size_t size)
 	nargs = sscanf(buf, "%s %s %hu %s", scon, tcon, &tclass, namebuf);
 	if (nargs < 3 || nargs > 4)
 		goto out;
+	if (sel_app_hides_ksu_ctx(scon, tcon))
+		goto out;
 	if (nargs == 4) {
 		/*
 		 * If and when the name of new object to be queried contains
@@ -1011,6 +1044,8 @@ static ssize_t sel_write_relabel(struct file *file, char *buf, size_t size)
 	length = -EINVAL;
 	if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
 		goto out;
+	if (sel_app_hides_ksu_ctx(scon, tcon))
+		goto out;
 
 	length = security_context_str_to_sid(state, scon, &ssid, GFP_KERNEL);
 	if (length)
@@ -1071,6 +1106,8 @@ static ssize_t sel_write_user(struct file *file, char *buf, size_t size)
 
 	length = -EINVAL;
 	if (sscanf(buf, "%s %s", con, user) != 2)
+		goto out;
+	if (sel_app_hides_ksu_ctx(con, NULL))
 		goto out;
 
 	length = security_context_str_to_sid(state, con, &sid, GFP_KERNEL);
@@ -1136,6 +1173,8 @@ static ssize_t sel_write_member(struct file *file, char *buf, size_t size)
 
 	length = -EINVAL;
 	if (sscanf(buf, "%s %s %hu", scon, tcon, &tclass) != 3)
+		goto out;
+	if (sel_app_hides_ksu_ctx(scon, tcon))
 		goto out;
 
 	length = security_context_str_to_sid(state, scon, &ssid, GFP_KERNEL);

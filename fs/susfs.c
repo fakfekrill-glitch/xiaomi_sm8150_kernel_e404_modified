@@ -13,6 +13,7 @@
 #include <linux/version.h>
 #include <linux/fdtable.h>
 #include <linux/statfs.h>
+#include <linux/mutex.h>
 #include <linux/susfs.h>
 #include "mount.h"
 
@@ -958,9 +959,46 @@ out:
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_SU
 
 /* susfs_init */
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+struct st_susfs_sus_path_loop {
+	struct list_head list;
+	char target_pathname[SUSFS_MAX_LEN_PATHNAME];
+};
+static LIST_HEAD(LH_SUS_PATH_LOOP);
+static DEFINE_MUTEX(susfs_path_loop_mutex);
+
+static void susfs_refresh_sus_path_inode_quiet(const char *target_pathname)
+{
+	struct path p;
+	struct inode *inode;
+	const char *dev_type;
+
+	if (kern_path(target_pathname, LOOKUP_FOLLOW, &p))
+		return;
+
+	dev_type = p.mnt->mnt_sb->s_type->name;
+	if (strcmp(dev_type, "tmpfs") && strcmp(dev_type, "fuse")) {
+		inode = d_inode(p.dentry);
+		if (inode && !(inode->i_state & INODE_STATE_SUS_PATH)) {
+			spin_lock(&inode->i_lock);
+			inode->i_state |= INODE_STATE_SUS_PATH;
+			spin_unlock(&inode->i_lock);
+		}
+	}
+	path_put(&p);
+}
+#endif
+
 struct work_struct susfs_extra_works;
 static void susfs_run_extra_works(struct work_struct *work) {
-	/* no-op for non-gki 4.14 background works */
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+	struct st_susfs_sus_path_loop *entry;
+
+	mutex_lock(&susfs_path_loop_mutex);
+	list_for_each_entry(entry, &LH_SUS_PATH_LOOP, list)
+		susfs_refresh_sus_path_inode_quiet(entry->target_pathname);
+	mutex_unlock(&susfs_path_loop_mutex);
+#endif
 }
 
 void susfs_init(void) {
@@ -975,11 +1013,38 @@ void susfs_init(void) {
 
 void susfs_add_sus_path_loop(void __user **user_info) {
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
+	struct st_susfs_sus_path info = {0};
+	struct st_susfs_sus_path_loop *entry;
+	bool found = false;
+
 	susfs_add_sus_path(user_info);
+
+	if (copy_from_user(&info, (struct st_susfs_sus_path __user *)*user_info, sizeof(info)))
+		return;
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
+	if (!info.target_pathname[0])
+		return;
+
+	mutex_lock(&susfs_path_loop_mutex);
+	list_for_each_entry(entry, &LH_SUS_PATH_LOOP, list) {
+		if (!strcmp(entry->target_pathname, info.target_pathname)) {
+			found = true;
+			break;
+		}
+	}
+	if (!found) {
+		entry = kmalloc(sizeof(*entry), GFP_KERNEL);
+		if (entry) {
+			strlcpy(entry->target_pathname, info.target_pathname,
+				sizeof(entry->target_pathname));
+			list_add_tail(&entry->list, &LH_SUS_PATH_LOOP);
+		}
+	}
+	mutex_unlock(&susfs_path_loop_mutex);
 #endif
 }
 
-static bool susfs_hide_sus_mnts_for_non_su_procs = true;
+bool susfs_hide_sus_mnts_for_non_su_procs __read_mostly = true;
 void susfs_set_hide_sus_mnts_for_non_su_procs(void __user **user_info) {
 	struct st_susfs_hide_sus_mnts_for_non_su_procs info;
 	if (copy_from_user(&info, *user_info, sizeof(info))) {
@@ -992,7 +1057,7 @@ void susfs_set_hide_sus_mnts_for_non_su_procs(void __user **user_info) {
 	copy_to_user(&((struct st_susfs_hide_sus_mnts_for_non_su_procs __user*)*user_info)->err, &info.err, sizeof(info.err));
 }
 
-static bool susfs_avc_log_spoofing_enabled = true;
+bool susfs_avc_log_spoofing_enabled __read_mostly = true;
 void susfs_set_avc_log_spoofing(void __user **user_info) {
 	struct st_susfs_avc_log_spoofing info;
 	if (copy_from_user(&info, *user_info, sizeof(info))) {
@@ -1006,13 +1071,41 @@ void susfs_set_avc_log_spoofing(void __user **user_info) {
 }
 
 void susfs_add_sus_map(void __user **user_info) {
-	struct st_susfs_sus_map info;
+	struct st_susfs_sus_map info = {0};
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	struct path p;
+	struct inode *inode;
+#endif
+
 	if (copy_from_user(&info, *user_info, sizeof(info))) {
 		SUSFS_LOGE("failed copying from userspace\n");
 		return;
 	}
-	SUSFS_LOGI("susfs_add_sus_map for: '%s'\n", info.target_pathname);
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
+
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	if (kern_path(info.target_pathname, LOOKUP_FOLLOW, &p)) {
+		SUSFS_LOGE("failed opening file '%s' for sus_map\n", info.target_pathname);
+		info.err = -ENOENT;
+		goto out_copy;
+	}
+	inode = d_inode(p.dentry);
+	if (!inode) {
+		path_put(&p);
+		info.err = -EINVAL;
+		goto out_copy;
+	}
+	if (!(inode->i_state & INODE_STATE_SUS_MAP)) {
+		spin_lock(&inode->i_lock);
+		inode->i_state |= INODE_STATE_SUS_MAP;
+		spin_unlock(&inode->i_lock);
+	}
+	SUSFS_LOGI("sus_map added for '%s' (ino=%lu)\n",
+		   info.target_pathname, inode->i_ino);
+	path_put(&p);
+#endif
 	info.err = 0;
+out_copy:
 	copy_to_user(&((struct st_susfs_sus_map __user*)*user_info)->err, &info.err, sizeof(info.err));
 }
 
@@ -1080,6 +1173,9 @@ void susfs_get_enabled_features(void __user **user_info) {
 #endif
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 		"CONFIG_KSU_SUSFS_OPEN_REDIRECT\n"
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+		"CONFIG_KSU_SUSFS_SUS_MAP\n"
 #endif
 #ifdef CONFIG_KSU_SUSFS_SUS_SU
 		"CONFIG_KSU_SUSFS_SUS_SU\n"

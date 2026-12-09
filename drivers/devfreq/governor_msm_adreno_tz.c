@@ -12,6 +12,7 @@
  */
 #include <linux/errno.h>
 #include <linux/module.h>
+#include <linux/moduleparam.h>
 #include <linux/devfreq.h>
 #include <linux/math64.h>
 #include <linux/spinlock.h>
@@ -62,6 +63,18 @@ static DEFINE_SPINLOCK(suspend_lock);
 static u64 suspend_time;
 static u64 suspend_start;
 static unsigned long acc_total, acc_relative_busy;
+
+static bool adreno_idler_active __read_mostly = true;
+module_param(adreno_idler_active, bool, 0644);
+static unsigned int adreno_idler_downdifferential __read_mostly = 20;
+module_param(adreno_idler_downdifferential, uint, 0644);
+static unsigned int adreno_idler_idlewait __read_mostly = 20;
+module_param(adreno_idler_idlewait, uint, 0644);
+static unsigned int adreno_idler_idleworkload __read_mostly = 4000;
+module_param(adreno_idler_idleworkload, uint, 0644);
+static unsigned int adrenoboost __read_mostly = 0;
+module_param(adrenoboost, uint, 0644);
+static unsigned int idlecount;
 
 /*
  * Returns GPU suspend time in millisecond.
@@ -127,7 +140,47 @@ static ssize_t suspend_time_show(struct device *dev,
 	return snprintf(buf, PAGE_SIZE, "%llu\n", time_diff);
 }
 
+static ssize_t adrenoboost_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return snprintf(buf, PAGE_SIZE, "%u\n", adrenoboost);
+}
+
+static ssize_t adrenoboost_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	unsigned int val;
+
+	if (kstrtouint(buf, 0, &val) || val > 3)
+		return -EINVAL;
+
+	WRITE_ONCE(adrenoboost, val);
+	return count;
+}
+
+static ssize_t adreno_idler_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return snprintf(buf, PAGE_SIZE, "%d\n", adreno_idler_active ? 1 : 0);
+}
+
+static ssize_t adreno_idler_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	bool val;
+
+	if (kstrtobool(buf, &val))
+		return -EINVAL;
+
+	WRITE_ONCE(adreno_idler_active, val);
+	if (!val)
+		idlecount = 0;
+	return count;
+}
+
 static DEVICE_ATTR(gpu_load, 0444, gpu_load_show, NULL);
+static DEVICE_ATTR(adrenoboost, 0644, adrenoboost_show, adrenoboost_store);
+static DEVICE_ATTR(adreno_idler, 0644, adreno_idler_show, adreno_idler_store);
 
 static DEVICE_ATTR(suspend_time, 0444,
 		suspend_time_show,
@@ -136,6 +189,8 @@ static DEVICE_ATTR(suspend_time, 0444,
 static const struct device_attribute *adreno_tz_attr_list[] = {
 		&dev_attr_gpu_load,
 		&dev_attr_suspend_time,
+		&dev_attr_adrenoboost,
+		&dev_attr_adreno_idler,
 		NULL
 };
 
@@ -367,8 +422,29 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 	 * has passed since the last run or the gpu hasn't been
 	 * busier than MIN_BUSY.
 	 */
-	if ((stats.total_time == 0) ||
-		(priv->bin.total_time < FLOOR) ||
+	if (stats.total_time == 0)
+		return 0;
+
+	if (READ_ONCE(adreno_idler_active) && devfreq->profile->max_state > 1) {
+		unsigned long min_freq =
+			devfreq->profile->freq_table[devfreq->profile->max_state - 1];
+		unsigned long busy_pct = (stats.busy_time * 100UL) / stats.total_time;
+
+		if (stats.busy_time < READ_ONCE(adreno_idler_idleworkload) &&
+		    busy_pct < READ_ONCE(adreno_idler_downdifferential)) {
+			if (idlecount >= READ_ONCE(adreno_idler_idlewait)) {
+				*freq = min_freq;
+				priv->bin.total_time = 0;
+				priv->bin.busy_time = 0;
+				return 0;
+			}
+			idlecount++;
+		} else {
+			idlecount = 0;
+		}
+	}
+
+	if ((priv->bin.total_time < FLOOR) ||
 		(unsigned int) priv->bin.busy_time < MIN_BUSY) {
 		return 0;
 	}
@@ -399,6 +475,16 @@ static int tz_get_target_freq(struct devfreq *devfreq, unsigned long *freq)
 			scm_data[2] = priv->bin.busy_time + (priv->bin.busy_time >> 2);
 		} else {
 			scm_data[2] = priv->bin.busy_time;
+		}
+		if (READ_ONCE(adrenoboost) > 0 && scm_data[2] > 0) {
+			unsigned int b = min_t(unsigned int, READ_ONCE(adrenoboost), 3U);
+
+			if (b == 1)
+				scm_data[2] += scm_data[2] >> 2;
+			else if (b == 2)
+				scm_data[2] += scm_data[2] >> 1;
+			else
+				scm_data[2] += scm_data[2];
 		}
 		scm_data[3] = context_count;
 		__secure_tz_update_entry3(scm_data, sizeof(scm_data),
@@ -487,6 +573,7 @@ static int tz_suspend(struct devfreq *devfreq)
 
 	priv->bin.total_time = 0;
 	priv->bin.busy_time = 0;
+	idlecount = 0;
 	return 0;
 }
 
