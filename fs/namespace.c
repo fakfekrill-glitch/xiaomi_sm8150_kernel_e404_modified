@@ -187,12 +187,19 @@ static void mnt_free_id(struct mount *mnt)
 	// Lastly if 'mnt->mnt.susfs_mnt_id_backup' is not 0, then it contains a backup origin mnt_id
 	// so we free it in the original way
 	if (likely(mnt_id_backup)) {
-		// If mnt->mnt.susfs_mnt_id_backup is not zero, it means mnt->mnt_id is spoofed,
-		// so here we return the original mnt_id for being freed.
+		/* If mnt->mnt.susfs_mnt_id_backup is not zero, it means mnt->mnt_id is spoofed,
+		 * so here we return the original mnt_id for being freed.
+		 */
 		spin_lock(&mnt_id_lock);
-		ida_remove(&mnt_id_ida, mnt_id_backup);
-		if (mnt_id_start > mnt_id_backup)
-			mnt_id_start = mnt_id_backup;
+		if (mnt_id_backup >= DEFAULT_SUS_MNT_ID) {
+			ida_remove(&susfs_mnt_id_ida, mnt_id_backup);
+			if (susfs_mnt_id_start > mnt_id_backup)
+				susfs_mnt_id_start = mnt_id_backup;
+		} else {
+			ida_remove(&mnt_id_ida, mnt_id_backup);
+			if (mnt_id_start > mnt_id_backup)
+				mnt_id_start = mnt_id_backup;
+		}
 		spin_unlock(&mnt_id_lock);
 		return;
 	}
@@ -2591,7 +2598,7 @@ static int do_loopback(struct path *path, const char *old_name,
 #if defined(CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT) || defined(CONFIG_KSU_SUSFS_AUTO_ADD_TRY_UMOUNT_FOR_BIND_MOUNT)
 	// Check if bind mounted path should be hidden and umounted automatically.
 	// And we target only process with ksu domain.
-	if (susfs_is_current_ksu_domain()) {
+	if (!err && susfs_is_current_ksu_domain()) {
 #if defined(CONFIG_KSU_SUSFS_AUTO_ADD_SUS_BIND_MOUNT)
 		if (susfs_is_auto_add_sus_bind_mount_enabled &&
 				susfs_auto_add_sus_bind_mount(old_name, &old_path)) {

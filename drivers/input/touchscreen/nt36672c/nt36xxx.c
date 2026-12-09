@@ -2246,10 +2246,10 @@ void lyb_apply_changes(void)
 				lyb_touch_up_thresh = 0;
 			usleep_range(100, 200);
 			nvt_set_cur_value_actual(Touch_UP_THRESHOLD, lyb_touch_up_thresh, false);
-			if (lyb_touch_up_thresh > 5)
-				lyb_touch_up_thresh = 5;
-			if (lyb_touch_up_thresh < 0)
-				lyb_touch_up_thresh = 0;
+			if (lyb_touch_tolerance > 5)
+				lyb_touch_tolerance = 5;
+			if (lyb_touch_tolerance < 0)
+				lyb_touch_tolerance = 0;
 			usleep_range(100, 200);
 			nvt_set_cur_value_actual(Touch_Tolerance, lyb_touch_tolerance, true);
 			if (lyb_touch_edge > 8)

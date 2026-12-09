@@ -112,7 +112,12 @@ void free_buffer_page(struct ion_system_heap *heap,
 		else
 			pool = heap->uncached_pools[order_to_index(order)];
 
-		if (buffer->private_flags & ION_PRIV_FLAG_SHRINKER_FREE)
+/* Cap idle non-secure ION page pools at 128 MB to prevent unbounded bloat */
+#define ION_SYSTEM_POOL_MAX_PAGES (32768L)
+
+		if ((buffer->private_flags & ION_PRIV_FLAG_SHRINKER_FREE) ||
+		    (vmid <= 0 &&
+		     ion_page_pool_nr_pages() >= ION_SYSTEM_POOL_MAX_PAGES))
 			ion_page_pool_free_immediate(pool, page);
 		else
 			ion_page_pool_free(pool, page);

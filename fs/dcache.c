@@ -84,8 +84,7 @@
  *   dentry1->d_lock
  *     dentry2->d_lock
  */
-/* Keep dentries and inodes longer in memory for faster app/file loading */
-int sysctl_vfs_cache_pressure __read_mostly = 80;
+int sysctl_vfs_cache_pressure __read_mostly = 100;
 EXPORT_SYMBOL_GPL(sysctl_vfs_cache_pressure);
 
 __cacheline_aligned_in_smp DEFINE_SEQLOCK(rename_lock);
@@ -2231,8 +2230,11 @@ seqretry:
 			if (dentry_cmp(dentry, str, hashlen_len(hashlen)) != 0)
 				continue;
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-			if (dentry->d_inode && unlikely(dentry->d_inode->i_state & INODE_STATE_SUS_PATH) && likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {
-				continue;
+			if (likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {
+				struct inode *sus_inode = READ_ONCE(dentry->d_inode);
+
+				if (sus_inode && unlikely(sus_inode->i_state & INODE_STATE_SUS_PATH))
+					continue;
 			}
 #endif
 		}
@@ -2319,8 +2321,11 @@ struct dentry *__d_lookup(const struct dentry *parent, const struct qstr *name)
 			continue;
 
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-		if (dentry->d_inode && unlikely(dentry->d_inode->i_state & INODE_STATE_SUS_PATH) && likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {
-			continue;
+		if (likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {
+			struct inode *sus_inode = READ_ONCE(dentry->d_inode);
+
+			if (sus_inode && unlikely(sus_inode->i_state & INODE_STATE_SUS_PATH))
+				continue;
 		}
 #endif
 

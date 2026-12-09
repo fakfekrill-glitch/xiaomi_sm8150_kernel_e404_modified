@@ -552,21 +552,26 @@ static void kgsl_pool_config(unsigned int order, unsigned int reserved_pages,
 static void kgsl_of_parse_mempools(struct device_node *node)
 {
 	struct device_node *child;
-	unsigned int page_size, reserved_pages = 0;
+	unsigned int page_size;
 	bool allocation_allowed;
 
 	for_each_child_of_node(node, child) {
-		unsigned int index;
+		unsigned int index, reserved_pages = 0;
 
-		if (of_property_read_u32(child, "reg", &index))
+		if (of_property_read_u32(child, "reg", &index)) {
+			of_node_put(child);
 			return;
+		}
 
 		if (index >= KGSL_MAX_POOLS)
 			continue;
 
 		if (of_property_read_u32(child, "qcom,mempool-page-size",
-					&page_size))
+					&page_size) ||
+		    page_size < PAGE_SIZE) {
+			of_node_put(child);
 			return;
+		}
 
 		of_property_read_u32(child, "qcom,mempool-reserved",
 				&reserved_pages);
@@ -589,6 +594,7 @@ static void kgsl_of_get_mempools(struct device_node *parent)
 		of_property_read_u32(node, "qcom,mempool-max-pages",
 				&kgsl_pool_max_pages);
 		kgsl_of_parse_mempools(node);
+		of_node_put(node);
 	}
 }
 

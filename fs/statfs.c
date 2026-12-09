@@ -75,13 +75,19 @@ int vfs_statfs(const struct path *path, struct kstatfs *buf)
 {
 	int error;
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
-	struct mount *mnt;
+	struct mount *orig_mnt, *mnt;
+	struct dentry *dentry = path->dentry;
 
-	mnt = real_mount(path->mnt);
+	orig_mnt = mnt = real_mount(path->mnt);
 	if (likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {
-		for (; mnt->mnt_id >= DEFAULT_SUS_MNT_ID; mnt = mnt->mnt_parent) {}
+		rcu_read_lock();
+		for (; mnt != mnt->mnt_parent && mnt->mnt_id >= DEFAULT_SUS_MNT_ID;
+		     mnt = READ_ONCE(mnt->mnt_parent)) {}
+		rcu_read_unlock();
+		if (mnt != orig_mnt)
+			dentry = mnt->mnt.mnt_root;
 	}
-	error = statfs_by_dentry(mnt->mnt.mnt_root, buf);
+	error = statfs_by_dentry(dentry, buf);
 	if (!error)
 		buf->f_flags = calculate_f_flags(&mnt->mnt);
 	return error;
@@ -263,7 +269,9 @@ int vfs_ustat(dev_t dev, struct kstatfs *sbuf)
 		return -EINVAL;
 
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
-	if (unlikely(s->s_root->d_inode->i_state & INODE_STATE_SUS_MOUNT)) {
+	if (s->s_root && s->s_root->d_inode &&
+	    unlikely(s->s_root->d_inode->i_state & INODE_STATE_SUS_MOUNT)) {
+		drop_super(s);
 		return -EINVAL;
 	}
 #endif

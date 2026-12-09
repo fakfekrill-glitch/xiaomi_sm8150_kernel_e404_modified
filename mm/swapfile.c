@@ -666,6 +666,7 @@ static void swap_range_free(struct swap_info_struct *si, unsigned long offset,
 			swap_slot_free_notify(si->bdev, offset);
 		offset++;
 	}
+	clear_shadow_from_swap_cache(si->type, end - nr_entries + 1, end + 1);
 }
 
 static int scan_swap_map_slots(struct swap_info_struct *si,
