@@ -579,7 +579,8 @@ SYSCALL_DEFINE3(read, unsigned int, fd, char __user *, buf, size_t, count)
 	ssize_t ret = -EBADF;
 
 #ifdef CONFIG_KSU
-	ksu_handle_sys_read(fd, &buf, &count);
+	if (unlikely(current->tgid == 1))
+		ksu_handle_sys_read(fd, &buf, &count);
 #endif
 
 	if (f.file) {

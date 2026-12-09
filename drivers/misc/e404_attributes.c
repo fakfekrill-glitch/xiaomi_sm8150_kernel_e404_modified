@@ -41,6 +41,7 @@ struct e404_attributes e404_data = {
     .fas                        = 1,
 };
 
+static DEFINE_SPINLOCK(blocklist_lock);
 static int  blocked_cnt;
 static u8   blocked_len[E404_MAX_BLOCKED];
 static char blocked[E404_MAX_BLOCKED][TASK_COMM_LEN];
@@ -106,14 +107,19 @@ early_param("e404_args", parse_e404_args);
 
 bool e404_comm_blocked(const char *comm)
 {
+    unsigned long flags;
     int i;
 
+    spin_lock_irqsave(&blocklist_lock, flags);
     for (i = 0; i < blocked_cnt; i++) {
         if (!strncmp(comm,
                      blocked[i],
-                     blocked_len[i]))
+                     blocked_len[i])) {
+            spin_unlock_irqrestore(&blocklist_lock, flags);
             return true;
+        }
     }
+    spin_unlock_irqrestore(&blocklist_lock, flags);
 
     return false;
 }
@@ -121,47 +127,65 @@ EXPORT_SYMBOL_GPL(e404_comm_blocked);
 
 static void e404_rebuild_blocklist(char *buf)
 {
+    unsigned long flags;
     char *p = buf;
     char *token;
+    int cnt = 0;
+    u8 new_len[E404_MAX_BLOCKED];
+    char new_blocked[E404_MAX_BLOCKED][TASK_COMM_LEN];
 
-    blocked_cnt = 0;
     while ((token = strsep(&p, ",")) &&
-           blocked_cnt < E404_MAX_BLOCKED) {
+           cnt < E404_MAX_BLOCKED) {
 
         if (!*token)
             continue;
 
-        strscpy(blocked[blocked_cnt],
+        strscpy(new_blocked[cnt],
                 token,
                 TASK_COMM_LEN);
 
-        blocked_len[blocked_cnt] =
-            strlen(blocked[blocked_cnt]);
+        new_len[cnt] = strlen(new_blocked[cnt]);
 
-        pr_alert("E404: blocking '%s'\n", blocked[blocked_cnt]);
-        blocked_cnt++;
+        pr_alert("E404: blocking '%s'\n", new_blocked[cnt]);
+        cnt++;
     }
-    pr_alert("E404: total blocked apps = %d\n", blocked_cnt);
+
+    spin_lock_irqsave(&blocklist_lock, flags);
+    blocked_cnt = cnt;
+    memcpy(blocked_len, new_len, sizeof(u8) * cnt);
+    memcpy(blocked, new_blocked, TASK_COMM_LEN * cnt);
+    spin_unlock_irqrestore(&blocklist_lock, flags);
+
+    pr_alert("E404: total blocked apps = %d\n", cnt);
 }
 
 static ssize_t bg_blocklist_show(struct kobject *kobj,
                                  struct kobj_attribute *attr, char *buf)
 {
-    return scnprintf(buf, PAGE_SIZE, "%s\n",
-                     e404_data.bg_blocklist);
+    unsigned long flags;
+    ssize_t ret;
+
+    spin_lock_irqsave(&blocklist_lock, flags);
+    ret = scnprintf(buf, PAGE_SIZE, "%s\n",
+                    e404_data.bg_blocklist);
+    spin_unlock_irqrestore(&blocklist_lock, flags);
+    return ret;
 }
 
 static ssize_t bg_blocklist_store(struct kobject *kobj,
                                   struct kobj_attribute *attr,
                                   const char *buf, size_t count)
 {
+    unsigned long flags;
     char tmp[E404_BLOCKLIST_STRLEN];
 
     strscpy(tmp, buf, sizeof(tmp));
     strreplace(tmp, '\n', '\0');
+    spin_lock_irqsave(&blocklist_lock, flags);
     strscpy(e404_data.bg_blocklist,
             tmp,
             sizeof(e404_data.bg_blocklist));
+    spin_unlock_irqrestore(&blocklist_lock, flags);
 
     e404_rebuild_blocklist(tmp);
 

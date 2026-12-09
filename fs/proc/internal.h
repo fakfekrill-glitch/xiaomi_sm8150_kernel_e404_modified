@@ -16,6 +16,19 @@
 #include <linux/binfmts.h>
 #include <linux/sched/coredump.h>
 #include <linux/sched/task.h>
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+#include <linux/susfs_def.h>
+#endif
+
+static inline bool susfs_is_hidden_sus_map_file(struct file *file)
+{
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	if (file && unlikely(file_inode(file)->i_state & INODE_STATE_SUS_MAP) &&
+	    likely(susfs_is_current_proc_umounted_app()))
+		return true;
+#endif
+	return false;
+}
 
 struct ctl_table_header;
 struct mempolicy;

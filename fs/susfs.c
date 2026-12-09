@@ -13,6 +13,7 @@
 #include <linux/version.h>
 #include <linux/fdtable.h>
 #include <linux/statfs.h>
+#include <linux/mutex.h>
 #include <linux/susfs.h>
 #include "mount.h"
 
@@ -90,6 +91,7 @@ void susfs_add_sus_path(void __user **user_info) {
 		info.err = -EFAULT;
 		goto out_copy_to_user;
 	}
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
 
 	spin_lock(&susfs_spin_lock);
 	hash_for_each_safe(SUS_PATH_HLIST, bkt, tmp_node, tmp_entry, node) {
@@ -102,7 +104,7 @@ void susfs_add_sus_path(void __user **user_info) {
 	}
 	spin_unlock(&susfs_spin_lock);
 
-	new_entry = kmalloc(sizeof(struct st_susfs_sus_path_hlist), GFP_KERNEL);
+	new_entry = kzalloc(sizeof(struct st_susfs_sus_path_hlist), GFP_KERNEL);
 	if (!new_entry) {
 		SUSFS_LOGE("no enough memory\n");
 		info.err = -ENOMEM;
@@ -110,7 +112,7 @@ void susfs_add_sus_path(void __user **user_info) {
 	}
 
 	new_entry->target_ino = info.target_ino;
-	strncpy(new_entry->target_pathname, info.target_pathname, SUSFS_MAX_LEN_PATHNAME-1);
+	strlcpy(new_entry->target_pathname, info.target_pathname, SUSFS_MAX_LEN_PATHNAME);
 	if (susfs_update_sus_path_inode(new_entry->target_pathname)) {
 		kfree(new_entry);
 		info.err = -ENOENT;
@@ -167,6 +169,7 @@ static void susfs_update_sus_mount_inode(char *target_pathname) {
 	if (mnt->mnt_group_id > 0 && // 0 means no peer group
 		mnt->mnt_group_id < DEFAULT_SUS_MNT_GROUP_ID) {
 		SUSFS_LOGE("skip setting SUS_MOUNT inode state for path '%s' since its source mount has a legit peer group id\n", target_pathname);
+		path_put(&p);
 		return;
 	}
 
@@ -195,6 +198,7 @@ void susfs_add_sus_mount(void __user **user_info) {
 		info.err = -EFAULT;
 		goto out_copy_to_user;
 	}
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
 
 #if defined(__ARCH_WANT_STAT64) || defined(__ARCH_WANT_COMPAT_STAT64)
 #ifdef CONFIG_MIPS
@@ -206,11 +210,12 @@ void susfs_add_sus_mount(void __user **user_info) {
 	info.target_dev = old_decode_dev(info.target_dev);
 #endif /* defined(__ARCH_WANT_STAT64) || defined(__ARCH_WANT_COMPAT_STAT64) */
 
+	susfs_update_sus_mount_inode(info.target_pathname);
+
+	spin_lock(&susfs_spin_lock);
 	list_for_each_entry_safe(cursor, temp, &LH_SUS_MOUNT, list) {
 		if (unlikely(!strcmp(cursor->info.target_pathname, info.target_pathname))) {
-			spin_lock(&susfs_spin_lock);
 			memcpy(&cursor->info, &info, sizeof(info));
-			susfs_update_sus_mount_inode(cursor->info.target_pathname);
 			SUSFS_LOGI("target_pathname: '%s', target_dev: '%lu', is successfully updated to LH_SUS_MOUNT\n",
 						cursor->info.target_pathname, cursor->info.target_dev);
 			spin_unlock(&susfs_spin_lock);
@@ -218,8 +223,9 @@ void susfs_add_sus_mount(void __user **user_info) {
 			goto out_copy_to_user;
 		}
 	}
+	spin_unlock(&susfs_spin_lock);
 
-	new_list = kmalloc(sizeof(struct st_susfs_sus_mount_list), GFP_KERNEL);
+	new_list = kzalloc(sizeof(struct st_susfs_sus_mount_list), GFP_KERNEL);
 	if (!new_list) {
 		SUSFS_LOGE("no enough memory\n");
 		info.err = -ENOMEM;
@@ -227,7 +233,6 @@ void susfs_add_sus_mount(void __user **user_info) {
 	}
 
 	memcpy(&new_list->info, &info, sizeof(info));
-	susfs_update_sus_mount_inode(new_list->info.target_pathname);
 
 	INIT_LIST_HEAD(&new_list->list);
 	spin_lock(&susfs_spin_lock);
@@ -363,6 +368,7 @@ void susfs_add_sus_kstat(void __user **user_info) {
 		info.err = -EFAULT;
 		goto out_copy_to_user;
 	}
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
 
 	if (strlen(info.target_pathname) == 0) {
 		SUSFS_LOGE("target_pathname is an empty string\n");
@@ -381,7 +387,7 @@ void susfs_add_sus_kstat(void __user **user_info) {
 	}
 	spin_unlock(&susfs_spin_lock);
 
-	new_entry = kmalloc(sizeof(struct st_susfs_sus_kstat_hlist), GFP_KERNEL);
+	new_entry = kzalloc(sizeof(struct st_susfs_sus_kstat_hlist), GFP_KERNEL);
 	if (!new_entry) {
 		SUSFS_LOGE("no enough memory\n");
 		info.err = -ENOMEM;
@@ -465,20 +471,23 @@ void susfs_update_sus_kstat(void __user **user_info) {
 		info.err = -EFAULT;
 		goto out_copy_to_user;
 	}
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
+
+	if (susfs_update_sus_kstat_inode(info.target_pathname)) {
+		err = -ENOENT;
+		goto out_set_err;
+	}
+
+	new_entry = kzalloc(sizeof(struct st_susfs_sus_kstat_hlist), GFP_KERNEL);
+	if (!new_entry) {
+		SUSFS_LOGE("no enough memory\n");
+		err = -ENOMEM;
+		goto out_set_err;
+	}
 
 	spin_lock(&susfs_spin_lock);
 	hash_for_each_safe(SUS_KSTAT_HLIST, bkt, tmp_node, tmp_entry, node) {
 		if (!strcmp(tmp_entry->info.target_pathname, info.target_pathname)) {
-			if (susfs_update_sus_kstat_inode(tmp_entry->info.target_pathname)) {
-				err = -ENOENT;
-				goto out_spin_unlock;
-			}
-			new_entry = kmalloc(sizeof(struct st_susfs_sus_kstat_hlist), GFP_KERNEL);
-			if (!new_entry) {
-				SUSFS_LOGE("no enough memory\n");
-				err = -ENOMEM;
-				goto out_spin_unlock;
-			}
 			memcpy(&new_entry->info, &tmp_entry->info, sizeof(tmp_entry->info));
 			SUSFS_LOGI("updating target_ino from '%lu' to '%lu' for pathname: '%s' in SUS_KSTAT_HLIST\n",
 							new_entry->info.target_ino, info.target_ino, info.target_pathname);
@@ -497,12 +506,15 @@ void susfs_update_sus_kstat(void __user **user_info) {
 			hash_del(&tmp_entry->node);
 			kfree(tmp_entry);
 			hash_add(SUS_KSTAT_HLIST, &new_entry->node, info.target_ino);
+			new_entry = NULL;
 			goto out_spin_unlock;
 		}
 	}
 	err = -ENOENT;
 out_spin_unlock:
 	spin_unlock(&susfs_spin_lock);
+	kfree(new_entry);
+out_set_err:
 	info.err = err;
 
 out_copy_to_user:
@@ -556,24 +568,26 @@ int susfs_add_try_umount(struct st_susfs_try_umount* __user user_info) {
 		SUSFS_LOGE("failed copying from userspace\n");
 		return 1;
 	}
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
 
-	list_for_each_entry_safe(cursor, temp, &LH_TRY_UMOUNT_PATH, list) {
-		if (unlikely(!strcmp(info.target_pathname, cursor->info.target_pathname))) {
-			SUSFS_LOGE("target_pathname: '%s' is already created in LH_TRY_UMOUNT_PATH\n", info.target_pathname);
-			return 1;
-		}
-	}
-
-	new_list = kmalloc(sizeof(struct st_susfs_try_umount_list), GFP_KERNEL);
+	new_list = kzalloc(sizeof(struct st_susfs_try_umount_list), GFP_KERNEL);
 	if (!new_list) {
 		SUSFS_LOGE("no enough memory\n");
 		return 1;
 	}
 
 	memcpy(&new_list->info, &info, sizeof(info));
-
 	INIT_LIST_HEAD(&new_list->list);
+
 	spin_lock(&susfs_spin_lock);
+	list_for_each_entry_safe(cursor, temp, &LH_TRY_UMOUNT_PATH, list) {
+		if (unlikely(!strcmp(info.target_pathname, cursor->info.target_pathname))) {
+			spin_unlock(&susfs_spin_lock);
+			kfree(new_list);
+			SUSFS_LOGE("target_pathname: '%s' is already created in LH_TRY_UMOUNT_PATH\n", info.target_pathname);
+			return 1;
+		}
+	}
 	list_add_tail(&new_list->list, &LH_TRY_UMOUNT_PATH);
 	spin_unlock(&susfs_spin_lock);
 	SUSFS_LOGI("target_pathname: '%s', mnt_mode: %d, is successfully added to LH_TRY_UMOUNT_PATH\n", new_list->info.target_pathname, new_list->info.mnt_mode);
@@ -601,12 +615,17 @@ void susfs_auto_add_try_umount_for_bind_mount(struct path *path) {
 	struct st_susfs_try_umount_list *cursor = NULL, *temp = NULL;
 	struct st_susfs_try_umount_list *new_list = NULL;
 	char *pathname = NULL, *dpath = NULL;
+	unsigned long ino;
 #ifdef CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT
-	bool is_magic_mount_path = false;
+	char *workdir_pos = NULL;
 #endif
 
+	if (!path || !path->dentry || !d_inode(path->dentry))
+		return;
+	ino = d_inode(path->dentry)->i_ino;
+
 #ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
-	if (path->dentry->d_inode->i_state & INODE_STATE_SUS_KSTAT) {
+	if (d_inode(path->dentry)->i_state & INODE_STATE_SUS_KSTAT) {
 		SUSFS_LOGI("skip adding path to try_umount list as its inode is flagged INODE_STATE_SUS_KSTAT already\n");
 		return;
 	}
@@ -619,56 +638,52 @@ void susfs_auto_add_try_umount_for_bind_mount(struct path *path) {
 	}
 
 	dpath = d_path(path, pathname, PAGE_SIZE);
-	if (!dpath) {
-		SUSFS_LOGE("dpath is NULL\n");
+	if (IS_ERR(dpath)) {
+		SUSFS_LOGE("dpath is invalid\n");
 		goto out_free_pathname;
 	}
 
 #ifdef CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT
-	if (strstr(dpath, MAGIC_MOUNT_WORKDIR)) {
-		is_magic_mount_path = true;
-	}
+	workdir_pos = strstr(dpath, MAGIC_MOUNT_WORKDIR);
 #endif
 
-	list_for_each_entry_safe(cursor, temp, &LH_TRY_UMOUNT_PATH, list) {
-#ifdef CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT
-		if (is_magic_mount_path && strstr(dpath, cursor->info.target_pathname)) {
-			goto out_free_pathname;
-		}
-#endif
-		if (unlikely(!strcmp(dpath, cursor->info.target_pathname))) {
-			SUSFS_LOGE("target_pathname: '%s', ino: %lu, is already created in LH_TRY_UMOUNT_PATH\n",
-							dpath, path->dentry->d_inode->i_ino);
-			goto out_free_pathname;
-		}
-	}
-
-	new_list = kmalloc(sizeof(struct st_susfs_try_umount_list), GFP_KERNEL);
+	new_list = kzalloc(sizeof(struct st_susfs_try_umount_list), GFP_KERNEL);
 	if (!new_list) {
 		SUSFS_LOGE("no enough memory\n");
 		goto out_free_pathname;
 	}
 
 #ifdef CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT
-	if (is_magic_mount_path) {
-		strncpy(new_list->info.target_pathname, dpath + strlen(MAGIC_MOUNT_WORKDIR), SUSFS_MAX_LEN_PATHNAME-1);
-		goto out_add_to_list;
-	}
+	if (workdir_pos)
+		strlcpy(new_list->info.target_pathname, workdir_pos + strlen(MAGIC_MOUNT_WORKDIR), SUSFS_MAX_LEN_PATHNAME);
+	else
 #endif
-	strncpy(new_list->info.target_pathname, dpath, SUSFS_MAX_LEN_PATHNAME-1);
-
-#ifdef CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT
-out_add_to_list:
-#endif
+		strlcpy(new_list->info.target_pathname, dpath, SUSFS_MAX_LEN_PATHNAME);
 
 	new_list->info.mnt_mode = TRY_UMOUNT_DETACH;
-
 	INIT_LIST_HEAD(&new_list->list);
+
 	spin_lock(&susfs_spin_lock);
+	list_for_each_entry_safe(cursor, temp, &LH_TRY_UMOUNT_PATH, list) {
+#ifdef CONFIG_KSU_SUSFS_HAS_MAGIC_MOUNT
+		if (workdir_pos && strstr(dpath, cursor->info.target_pathname)) {
+			spin_unlock(&susfs_spin_lock);
+			kfree(new_list);
+			goto out_free_pathname;
+		}
+#endif
+		if (unlikely(!strcmp(dpath, cursor->info.target_pathname))) {
+			spin_unlock(&susfs_spin_lock);
+			kfree(new_list);
+			SUSFS_LOGE("target_pathname: '%s', ino: %lu, is already created in LH_TRY_UMOUNT_PATH\n",
+							dpath, ino);
+			goto out_free_pathname;
+		}
+	}
 	list_add_tail(&new_list->list, &LH_TRY_UMOUNT_PATH);
 	spin_unlock(&susfs_spin_lock);
 	SUSFS_LOGI("target_pathname: '%s', ino: %lu, mnt_mode: %d, is successfully added to LH_TRY_UMOUNT_PATH\n",
-					new_list->info.target_pathname, path->dentry->d_inode->i_ino, new_list->info.mnt_mode);
+					new_list->info.target_pathname, ino, new_list->info.mnt_mode);
 out_free_pathname:
 	kfree(pathname);
 }
@@ -823,6 +838,8 @@ void susfs_add_open_redirect(void __user **user_info) {
 		SUSFS_LOGE("failed copying from userspace\n");
 		return;
 	}
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
+	info.redirected_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
 
 	spin_lock(&susfs_spin_lock);
 	hash_for_each_safe(OPEN_REDIRECT_HLIST, bkt, tmp_node, tmp_entry, node) {
@@ -835,7 +852,7 @@ void susfs_add_open_redirect(void __user **user_info) {
 	}
 	spin_unlock(&susfs_spin_lock);
 
-	new_entry = kmalloc(sizeof(struct st_susfs_open_redirect_hlist), GFP_KERNEL);
+	new_entry = kzalloc(sizeof(struct st_susfs_open_redirect_hlist), GFP_KERNEL);
 	if (!new_entry) {
 		SUSFS_LOGE("no enough memory\n");
 		info.err = -ENOMEM;
@@ -843,8 +860,8 @@ void susfs_add_open_redirect(void __user **user_info) {
 	}
 
 	new_entry->target_ino = info.target_ino;
-	strncpy(new_entry->target_pathname, info.target_pathname, SUSFS_MAX_LEN_PATHNAME-1);
-	strncpy(new_entry->redirected_pathname, info.redirected_pathname, SUSFS_MAX_LEN_PATHNAME-1);
+	strlcpy(new_entry->target_pathname, info.target_pathname, SUSFS_MAX_LEN_PATHNAME);
+	strlcpy(new_entry->redirected_pathname, info.redirected_pathname, SUSFS_MAX_LEN_PATHNAME);
 	if (susfs_update_open_redirect_inode(new_entry)) {
 		SUSFS_LOGE("failed adding path '%s' to OPEN_REDIRECT_HLIST\n", new_entry->target_pathname);
 		kfree(new_entry);
@@ -942,9 +959,46 @@ out:
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_SU
 
 /* susfs_init */
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+struct st_susfs_sus_path_loop {
+	struct list_head list;
+	char target_pathname[SUSFS_MAX_LEN_PATHNAME];
+};
+static LIST_HEAD(LH_SUS_PATH_LOOP);
+static DEFINE_MUTEX(susfs_path_loop_mutex);
+
+static void susfs_refresh_sus_path_inode_quiet(const char *target_pathname)
+{
+	struct path p;
+	struct inode *inode;
+	const char *dev_type;
+
+	if (kern_path(target_pathname, LOOKUP_FOLLOW, &p))
+		return;
+
+	dev_type = p.mnt->mnt_sb->s_type->name;
+	if (strcmp(dev_type, "tmpfs") && strcmp(dev_type, "fuse")) {
+		inode = d_inode(p.dentry);
+		if (inode && !(inode->i_state & INODE_STATE_SUS_PATH)) {
+			spin_lock(&inode->i_lock);
+			inode->i_state |= INODE_STATE_SUS_PATH;
+			spin_unlock(&inode->i_lock);
+		}
+	}
+	path_put(&p);
+}
+#endif
+
 struct work_struct susfs_extra_works;
 static void susfs_run_extra_works(struct work_struct *work) {
-	/* no-op for non-gki 4.14 background works */
+#ifdef CONFIG_KSU_SUSFS_SUS_PATH
+	struct st_susfs_sus_path_loop *entry;
+
+	mutex_lock(&susfs_path_loop_mutex);
+	list_for_each_entry(entry, &LH_SUS_PATH_LOOP, list)
+		susfs_refresh_sus_path_inode_quiet(entry->target_pathname);
+	mutex_unlock(&susfs_path_loop_mutex);
+#endif
 }
 
 void susfs_init(void) {
@@ -959,11 +1013,38 @@ void susfs_init(void) {
 
 void susfs_add_sus_path_loop(void __user **user_info) {
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
+	struct st_susfs_sus_path info = {0};
+	struct st_susfs_sus_path_loop *entry;
+	bool found = false;
+
 	susfs_add_sus_path(user_info);
+
+	if (copy_from_user(&info, (struct st_susfs_sus_path __user *)*user_info, sizeof(info)))
+		return;
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
+	if (!info.target_pathname[0])
+		return;
+
+	mutex_lock(&susfs_path_loop_mutex);
+	list_for_each_entry(entry, &LH_SUS_PATH_LOOP, list) {
+		if (!strcmp(entry->target_pathname, info.target_pathname)) {
+			found = true;
+			break;
+		}
+	}
+	if (!found) {
+		entry = kmalloc(sizeof(*entry), GFP_KERNEL);
+		if (entry) {
+			strlcpy(entry->target_pathname, info.target_pathname,
+				sizeof(entry->target_pathname));
+			list_add_tail(&entry->list, &LH_SUS_PATH_LOOP);
+		}
+	}
+	mutex_unlock(&susfs_path_loop_mutex);
 #endif
 }
 
-static bool susfs_hide_sus_mnts_for_non_su_procs = true;
+bool susfs_hide_sus_mnts_for_non_su_procs __read_mostly = true;
 void susfs_set_hide_sus_mnts_for_non_su_procs(void __user **user_info) {
 	struct st_susfs_hide_sus_mnts_for_non_su_procs info;
 	if (copy_from_user(&info, *user_info, sizeof(info))) {
@@ -976,7 +1057,7 @@ void susfs_set_hide_sus_mnts_for_non_su_procs(void __user **user_info) {
 	copy_to_user(&((struct st_susfs_hide_sus_mnts_for_non_su_procs __user*)*user_info)->err, &info.err, sizeof(info.err));
 }
 
-static bool susfs_avc_log_spoofing_enabled = true;
+bool susfs_avc_log_spoofing_enabled __read_mostly = true;
 void susfs_set_avc_log_spoofing(void __user **user_info) {
 	struct st_susfs_avc_log_spoofing info;
 	if (copy_from_user(&info, *user_info, sizeof(info))) {
@@ -990,13 +1071,41 @@ void susfs_set_avc_log_spoofing(void __user **user_info) {
 }
 
 void susfs_add_sus_map(void __user **user_info) {
-	struct st_susfs_sus_map info;
+	struct st_susfs_sus_map info = {0};
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	struct path p;
+	struct inode *inode;
+#endif
+
 	if (copy_from_user(&info, *user_info, sizeof(info))) {
 		SUSFS_LOGE("failed copying from userspace\n");
 		return;
 	}
-	SUSFS_LOGI("susfs_add_sus_map for: '%s'\n", info.target_pathname);
+	info.target_pathname[SUSFS_MAX_LEN_PATHNAME - 1] = '\0';
+
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	if (kern_path(info.target_pathname, LOOKUP_FOLLOW, &p)) {
+		SUSFS_LOGE("failed opening file '%s' for sus_map\n", info.target_pathname);
+		info.err = -ENOENT;
+		goto out_copy;
+	}
+	inode = d_inode(p.dentry);
+	if (!inode) {
+		path_put(&p);
+		info.err = -EINVAL;
+		goto out_copy;
+	}
+	if (!(inode->i_state & INODE_STATE_SUS_MAP)) {
+		spin_lock(&inode->i_lock);
+		inode->i_state |= INODE_STATE_SUS_MAP;
+		spin_unlock(&inode->i_lock);
+	}
+	SUSFS_LOGI("sus_map added for '%s' (ino=%lu)\n",
+		   info.target_pathname, inode->i_ino);
+	path_put(&p);
+#endif
 	info.err = 0;
+out_copy:
 	copy_to_user(&((struct st_susfs_sus_map __user*)*user_info)->err, &info.err, sizeof(info.err));
 }
 
@@ -1064,6 +1173,9 @@ void susfs_get_enabled_features(void __user **user_info) {
 #endif
 #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 		"CONFIG_KSU_SUSFS_OPEN_REDIRECT\n"
+#endif
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+		"CONFIG_KSU_SUSFS_SUS_MAP\n"
 #endif
 #ifdef CONFIG_KSU_SUSFS_SUS_SU
 		"CONFIG_KSU_SUSFS_SUS_SU\n"

@@ -1,10 +1,12 @@
 #!/system/bin/sh
 # E404 Kernel CLI System Fetch Tool for POCO X3 Pro (vayu/bhima)
+# Maintainer: Dalu Raziq Hidayatullah
 
 # ANSI Colors
 Y=$(printf '\033[1;33m')
 C=$(printf '\033[1;36m')
 G=$(printf '\033[1;32m')
+R=$(printf '\033[1;31m')
 W=$(printf '\033[1;37m')
 N=$(printf '\033[0m')
 
@@ -12,89 +14,139 @@ read_val() {
     [ -r "$1" ] && cat "$1" 2>/dev/null
 }
 
-# Device Info
-MODEL=$(getprop ro.product.marketname 2>/dev/null)
-[ -z "$MODEL" ] && MODEL=$(getprop ro.product.model 2>/dev/null)
-[ -z "$MODEL" ] && MODEL="POCO X3 Pro"
-CODENAME=$(getprop ro.product.device 2>/dev/null)
-[ -z "$CODENAME" ] && CODENAME="vayu"
-ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null)
-KERNEL_VER=$(uname -r)
+write_node() {
+    path="$1"
+    val="$2"
+    label="$3"
+    if [ ! -e "$path" ]; then
+        printf '%s\n' "${R}${label}: sysfs node not found (${path})${N}" >&2
+        return 1
+    fi
+    if [ ! -w "$path" ]; then
+        printf '%s\n' "${R}${label}: root required (run: su -c 'e404 ...')${N}" >&2
+        return 1
+    fi
+    if printf '%s\n' "$val" > "$path" 2>/dev/null; then
+        return 0
+    fi
+    printf '%s\n' "${R}${label}: failed to write ${val}${N}" >&2
+    return 1
+}
 
-# CPU Usage % (two /proc/stat samples, 32-bit mksh overflow-safe)
-CPU_PCT="N/A"
-if [ -r /proc/stat ]; then
-    read -r _ u1 n1 s1 i1 io1 irq1 sirq1 _ < /proc/stat
-    sleep 0.2 2>/dev/null || usleep 200000 2>/dev/null || sleep 1
-    read -r _ u2 n2 s2 i2 io2 irq2 sirq2 _ < /proc/stat
-    du=$((u2 - u1))
-    dn=$((n2 - n1))
-    ds=$((s2 - s1))
-    di_idle=$((i2 - i1))
-    dio=$((io2 - io1))
-    dirq=$((irq2 - irq1))
-    dsirq=$((sirq2 - sirq1))
-    dt=$((du + dn + ds + di_idle + dio + dirq + dsirq))
-    di=$((di_idle + dio))
-    if [ "$dt" -gt 0 ] 2>/dev/null; then
-        pct10=$((((dt - di) * 1000) / dt))
-        CPU_PCT="$((pct10 / 10)).$((pct10 % 10))%"
+parse_bool() {
+    case "$1" in
+        1|on|ON|true|enable) echo "1" ;;
+        0|off|OFF|false|disable) echo "0" ;;
+        *) return 1 ;;
+    esac
+}
+
+show_usage() {
+    printf '%s\n' \
+        "${C}E404 Kernel CLI Fetch${N} (by Dalu Raziq Hidayatullah)" \
+        "Usage:" \
+        "  e404                 Show full kernel and hardware summary" \
+        "  e404 -w              Live 1s monitor (wattage, temps, clocks)" \
+        "  e404 ram [-w]        Show detailed RAM, Swap, ION, & ZRAM stats" \
+        "  e404 profile [mode]  Show or set profile (battery|balanced|performance)" \
+        "  e404 fc [0|1]        Show or toggle Force 6A Fast Charge" \
+        "  e404 fas [0|1]       Show or toggle Frame Aware Scaling (FAS)" \
+        "  e404 game [0|1]      Show or toggle Novatek gaming touch profile" \
+        "  e404 check           Show kernel stealth, PSI, I/O, GPU & ZRAM checks" \
+        "  e404 -h              Show this help"
+}
+
+bytes_to_mb() {
+    b="$1"
+    if [ -n "$b" ] && [ ${#b} -gt 3 ] 2>/dev/null; then
+        echo "$((${b%???} / 1048))"
     else
-        CPU_PCT="0.0%"
+        echo "0"
     fi
-fi
+}
 
-# CPU Frequencies (Little / Big / Prime)
-F0=$(read_val /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq)
-F4=$(read_val /sys/devices/system/cpu/cpufreq/policy4/scaling_cur_freq)
-F7=$(read_val /sys/devices/system/cpu/cpufreq/policy7/scaling_cur_freq)
-[ -n "$F0" ] && F0=$((F0 / 1000)) || F0="?"
-[ -n "$F4" ] && F4=$((F4 / 1000)) || F4="?"
-[ -n "$F7" ] && F7=$((F7 / 1000)) || F7="?"
-
-# GPU Info (Adreno 640)
-GPU_CLK=$(read_val /sys/class/kgsl/kgsl-3d0/gpuclk)
-[ -n "$GPU_CLK" ] && GPU_MHZ=$((GPU_CLK / 1000000)) || GPU_MHZ="?"
-GPU_BUSY=$(read_val /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage)
-GPU_BUSY=$(echo "$GPU_BUSY" | tr -d ' %')
-[ -n "$GPU_BUSY" ] && GPU_STR="Adreno 640 @ ${GPU_MHZ} MHz (${GPU_BUSY}%)" || GPU_STR="Adreno 640 @ ${GPU_MHZ} MHz"
-
-# RAM & ZRAM Info (POSIX sh, mksh 32-bit int safe)
-RAM_STR="N/A"
-if [ -r /proc/meminfo ]; then
-    MEM_TOT=0
-    MEM_AVAIL=""
-    MEM_FREE=0
-    while read -r k v _; do
-        case "$k" in
-            MemTotal:) MEM_TOT=$v ;;
-            MemAvailable:) MEM_AVAIL=$v ;;
-            MemFree:) MEM_FREE=$v ;;
+extract_comp_algo() {
+    algos=$(read_val /sys/block/zram0/comp_algorithm)
+    [ -z "$algos" ] && { echo "N/A"; return; }
+    for tok in $algos; do
+        case "$tok" in
+            \[*\])
+                tok=${tok#\[}
+                tok=${tok%\]}
+                echo "$tok"
+                return
+                ;;
         esac
-        [ -n "$MEM_AVAIL" ] && [ "$MEM_TOT" -gt 0 ] 2>/dev/null && break
-    done < /proc/meminfo
-    [ -z "$MEM_AVAIL" ] && MEM_AVAIL=$MEM_FREE
-    if [ "$MEM_TOT" -gt 0 ] 2>/dev/null; then
-        USED_MB=$(((MEM_TOT - MEM_AVAIL) / 1024))
-        TOT_MB=$((MEM_TOT / 1024))
-        if [ "$TOT_MB" -gt 0 ]; then
-            RAM_PCT10=$(((USED_MB * 1000) / TOT_MB))
-            RAM_STR="${USED_MB} / ${TOT_MB} MB ($((RAM_PCT10 / 10)).$((RAM_PCT10 % 10))%)"
-        fi
-    fi
-fi
+    done
+    echo "$algos"
+}
 
-ZRAM_STR="N/A"
-if [ -r /sys/block/zram0/mm_stat ]; then
-    read -r z_orig z_compr _ < /sys/block/zram0/mm_stat
-    if [ -n "$z_orig" ] && [ -n "$z_compr" ]; then
-        if [ ${#z_orig} -gt 3 ]; then z_orig_mb=$((${z_orig%???} / 1048)); else z_orig_mb=0; fi
-        if [ ${#z_compr} -gt 3 ]; then z_compr_mb=$((${z_compr%???} / 1048)); else z_compr_mb=0; fi
-        ZRAM_STR="${z_orig_mb} MB used (${z_compr_mb} MB compr)"
+handle_fc() {
+    node="/sys/kernel/fast_charge/force_fast_charge"
+    if [ -z "$1" ]; then
+        cur=$(read_val "$node")
+        case "$cur" in
+            1) printf 'Force 6A Fast Charge: On (1)\n' ;;
+            0) printf 'Force 6A Fast Charge: Off (0)\n' ;;
+            *) printf 'Force 6A Fast Charge: N/A\n' ;;
+        esac
+        return 0
     fi
-fi
+    b=$(parse_bool "$1") || {
+        printf 'Invalid value: %s (use 1/on or 0/off)\n' "$1" >&2
+        return 1
+    }
+    write_node "$node" "$b" "Force Fast Charge" || return 1
+    [ "$b" = "1" ] && printf 'Force 6A Fast Charge: On (1)\n' || printf 'Force 6A Fast Charge: Off (0)\n'
+}
 
-# Network: IP & MAC
+handle_fas() {
+    node="/sys/kernel/e404/fas"
+    if [ -z "$1" ]; then
+        cur=$(read_val "$node")
+        case "$cur" in
+            1) printf 'FAS Boost: On (1)\n' ;;
+            0) printf 'FAS Boost: Off (0)\n' ;;
+            *) printf 'FAS Boost: N/A\n' ;;
+        esac
+        return 0
+    fi
+    b=$(parse_bool "$1") || {
+        printf 'Invalid value: %s (use 1/on or 0/off)\n' "$1" >&2
+        return 1
+    }
+    write_node "$node" "$b" "FAS Boost" || return 1
+    [ "$b" = "1" ] && printf 'FAS Boost: On (1)\n' || printf 'FAS Boost: Off (0)\n'
+}
+
+handle_game() {
+    ov_node="/sys/kernel/e404/lyb/override"
+    gm_node="/sys/kernel/e404/lyb/touch_game_mode"
+    am_node="/sys/kernel/e404/lyb/touch_active_mode"
+    if [ -z "$1" ]; then
+        ov=$(read_val "$ov_node")
+        gm=$(read_val "$gm_node")
+        am=$(read_val "$am_node")
+        printf 'Gaming Touch: override=%s game_mode=%s active_mode=%s\n' "${ov:-N/A}" "${gm:-N/A}" "${am:-N/A}"
+        return 0
+    fi
+    b=$(parse_bool "$1") || {
+        printf 'Invalid value: %s (use 1/on or 0/off)\n' "$1" >&2
+        return 1
+    }
+    if [ "$b" = "1" ]; then
+        write_node "$ov_node" "2" "Touch Override" || return 1
+        write_node "$gm_node" "1" "Touch Game Mode" || return 1
+        write_node "$am_node" "1" "Touch Active Mode" || return 1
+        printf 'Gaming Touch: Enabled (applies on next wake/touch)\n'
+    else
+        write_node "$ov_node" "0" "Touch Override" || return 1
+        write_node "$gm_node" "0" "Touch Game Mode" || return 1
+        write_node "$am_node" "0" "Touch Active Mode" || return 1
+        printf 'Gaming Touch: Disabled (applies on next wake/touch)\n'
+    fi
+}
+
 extract_ip() {
     while read -r line; do
         case "$line" in
@@ -113,145 +165,478 @@ extract_ip() {
     done
 }
 
-IP_ADDR=$(ip -4 addr show wlan0 2>/dev/null | extract_ip)
-[ -z "$IP_ADDR" ] && IP_ADDR=$(ip -4 addr show 2>/dev/null | extract_ip)
-[ -z "$IP_ADDR" ] && IP_ADDR="Disconnected"
+render_fetch() {
+    WATCH_HINT="$1"
 
-MAC_ADDR=$(read_val /sys/class/net/wlan0/address)
-if [ -z "$MAC_ADDR" ]; then
-    MAC_ADDR=$(ip link show wlan0 2>/dev/null | {
-        while read -r line; do
-            case "$line" in
-                *"link/ether "*)
-                    set -- $line
-                    while [ $# -gt 0 ]; do
-                        if [ "$1" = "link/ether" ] && [ -n "$2" ]; then
-                            echo "$2"
-                            break
-                        fi
-                        shift
-                    done
-                    break
-                    ;;
+    MODEL=$(getprop ro.product.marketname 2>/dev/null)
+    [ -z "$MODEL" ] && MODEL=$(getprop ro.product.model 2>/dev/null)
+    [ -z "$MODEL" ] && MODEL="POCO X3 Pro"
+    CODENAME=$(getprop ro.product.device 2>/dev/null)
+    [ -z "$CODENAME" ] && CODENAME="vayu"
+    ANDROID_VER=$(getprop ro.build.version.release 2>/dev/null)
+    KERNEL_VER=$(uname -r)
+
+    # CPU Usage % (two /proc/stat samples, 32-bit mksh overflow-safe)
+    CPU_PCT="N/A"
+    if [ -r /proc/stat ]; then
+        read -r _ u1 n1 s1 i1 io1 irq1 sirq1 _ < /proc/stat
+        sleep 0.2 2>/dev/null || usleep 200000 2>/dev/null || sleep 1
+        read -r _ u2 n2 s2 i2 io2 irq2 sirq2 _ < /proc/stat
+        du=$((u2 - u1))
+        dn=$((n2 - n1))
+        ds=$((s2 - s1))
+        di_idle=$((i2 - i1))
+        dio=$((io2 - io1))
+        dirq=$((irq2 - irq1))
+        dsirq=$((sirq2 - sirq1))
+        dt=$((du + dn + ds + di_idle + dio + dirq + dsirq))
+        di=$((di_idle + dio))
+        if [ "$dt" -gt 0 ] 2>/dev/null; then
+            pct10=$((((dt - di) * 1000) / dt))
+            CPU_PCT="$((pct10 / 10)).$((pct10 % 10))%"
+        else
+            CPU_PCT="0.0%"
+        fi
+    fi
+
+    F0=$(read_val /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq)
+    F4=$(read_val /sys/devices/system/cpu/cpufreq/policy4/scaling_cur_freq)
+    F7=$(read_val /sys/devices/system/cpu/cpufreq/policy7/scaling_cur_freq)
+    [ -n "$F0" ] && F0=$((F0 / 1000)) || F0="?"
+    [ -n "$F4" ] && F4=$((F4 / 1000)) || F4="?"
+    [ -n "$F7" ] && F7=$((F7 / 1000)) || F7="?"
+
+    GPU_CLK=$(read_val /sys/class/kgsl/kgsl-3d0/gpuclk)
+    [ -n "$GPU_CLK" ] && GPU_MHZ=$((GPU_CLK / 1000000)) || GPU_MHZ="?"
+    GPU_BUSY=$(read_val /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage)
+    GPU_BUSY=$(echo "$GPU_BUSY" | tr -d ' %')
+    [ -n "$GPU_BUSY" ] && GPU_STR="Adreno 640 @ ${GPU_MHZ} MHz (${GPU_BUSY}%)" || GPU_STR="Adreno 640 @ ${GPU_MHZ} MHz"
+
+    RAM_STR="N/A"
+    if [ -r /proc/meminfo ]; then
+        MEM_TOT=0
+        MEM_AVAIL=""
+        MEM_FREE=0
+        while read -r k v _; do
+            case "$k" in
+                MemTotal:) MEM_TOT=$v ;;
+                MemAvailable:) MEM_AVAIL=$v ;;
+                MemFree:) MEM_FREE=$v ;;
             esac
-        done
-    })
-fi
-[ -z "$MAC_ADDR" ] && MAC_ADDR="Hidden (No Root)"
-
-# Battery Health Info
-BAT_CAP=$(read_val /sys/class/power_supply/battery/capacity)
-BAT_HEALTH=$(read_val /sys/class/power_supply/battery/health)
-BAT_STATUS=$(read_val /sys/class/power_supply/battery/status)
-BAT_TEMP_RAW=$(read_val /sys/class/power_supply/battery/temp)
-BAT_VOLT_RAW=$(read_val /sys/class/power_supply/battery/voltage_now)
-BAT_CURR_RAW=$(read_val /sys/class/power_supply/battery/current_now)
-BAT_FULL=$(read_val /sys/class/power_supply/battery/charge_full)
-BAT_DESIGN=$(read_val /sys/class/power_supply/battery/charge_full_design)
-
-if [ -n "$BAT_TEMP_RAW" ]; then
-    BAT_T_ABS=${BAT_TEMP_RAW#-}
-    BAT_TEMP="$((BAT_TEMP_RAW / 10)).$((BAT_T_ABS % 10))°C"
-else
-    BAT_TEMP="?"
-fi
-
-if [ -n "$BAT_VOLT_RAW" ]; then
-    BAT_MV=$((BAT_VOLT_RAW / 10000))
-    BAT_VR=$((BAT_MV % 100))
-    [ "$BAT_VR" -lt 10 ] && BAT_VR="0$BAT_VR"
-    BAT_VOLT="$((BAT_MV / 100)).${BAT_VR}V"
-else
-    BAT_VOLT="?"
-fi
-
-[ -n "$BAT_CURR_RAW" ] && BAT_CURR=$((BAT_CURR_RAW / 1000)) || BAT_CURR="?"
-
-BAT_LIFE=""
-if [ -n "$BAT_FULL" ] && [ -n "$BAT_DESIGN" ] && [ "$BAT_DESIGN" -gt 0 ] 2>/dev/null; then
-    BF_MAH=$((BAT_FULL / 1000))
-    BD_MAH=$((BAT_DESIGN / 1000))
-    if [ "$BD_MAH" -gt 0 ]; then
-        BAT_PCT=$(((BF_MAH * 100) / BD_MAH))
-        BAT_LIFE=" | Cap: ${BF_MAH}/${BD_MAH} mAh (${BAT_PCT}%)"
+            [ -n "$MEM_AVAIL" ] && [ "$MEM_TOT" -gt 0 ] 2>/dev/null && break
+        done < /proc/meminfo
+        [ -z "$MEM_AVAIL" ] && MEM_AVAIL=$MEM_FREE
+        if [ "$MEM_TOT" -gt 0 ] 2>/dev/null; then
+            USED_MB=$(((MEM_TOT - MEM_AVAIL) / 1024))
+            TOT_MB=$((MEM_TOT / 1024))
+            if [ "$TOT_MB" -gt 0 ]; then
+                RAM_PCT10=$(((USED_MB * 1000) / TOT_MB))
+                RAM_STR="${USED_MB} / ${TOT_MB} MB ($((RAM_PCT10 / 10)).$((RAM_PCT10 % 10))%)"
+            fi
+        fi
     fi
-fi
 
-# Charging & Kernel Features Status
-FORCE_FC=$(read_val /sys/kernel/fast_charge/force_fast_charge)
-case "$FORCE_FC" in
-    1) FC_STR="6A" ;;
-    0) FC_STR="Stock" ;;
-    *) FC_STR="N/A" ;;
-esac
-
-FAS_EN=$(read_val /sys/kernel/e404/fas)
-case "$FAS_EN" in
-    1) FAS_STR="On" ;;
-    0) FAS_STR="Off" ;;
-    *) FAS_STR="N/A" ;;
-esac
-
-USB_ONLINE=$(read_val /sys/class/power_supply/usb/online)
-USB_TYPE=$(read_val /sys/class/power_supply/usb/real_type)
-QC_TYPE=$(read_val /sys/class/power_supply/usb/quick_charge_type)
-USB_ICL=$(read_val /sys/class/power_supply/usb/current_max)
-
-case "$QC_TYPE" in
-    3) QC_STR="Turbo" ;;
-    2) QC_STR="Flash" ;;
-    1) QC_STR="Fast" ;;
-    0) QC_STR="Normal" ;;
-    *) QC_STR="Standard" ;;
-esac
-
-BAT_PWR=""
-if [ -n "$BAT_VOLT_RAW" ] && [ -n "$BAT_CURR_RAW" ]; then
-    BAT_VOLT_MV=$((BAT_VOLT_RAW / 1000))
-    BAT_CURR_MA=$((BAT_CURR_RAW / 1000))
-    BAT_CURR_ABS=${BAT_CURR_MA#-}
-    if [ "$BAT_VOLT_MV" -gt 0 ] 2>/dev/null; then
-        BAT_MW=$(((BAT_VOLT_MV * BAT_CURR_ABS) / 1000))
-        BAT_PWR="$((BAT_MW / 1000)).$(((BAT_MW % 1000) / 100))W"
+    ZRAM_STR="N/A"
+    if [ -r /sys/block/zram0/mm_stat ]; then
+        read -r z_orig z_compr _ < /sys/block/zram0/mm_stat
+        if [ -n "$z_orig" ] && [ -n "$z_compr" ]; then
+            z_orig_mb=$(bytes_to_mb "$z_orig")
+            z_compr_mb=$(bytes_to_mb "$z_compr")
+            ZRAM_STR="${z_orig_mb} MB used (${z_compr_mb} MB compr)"
+        fi
     fi
-fi
 
-if [ "$USB_ONLINE" = "1" ] || [ "$BAT_STATUS" = "Charging" ]; then
-    ICL_STR=""
-    if [ -n "$USB_ICL" ] && [ "$USB_ICL" -gt 0 ] 2>/dev/null; then
-        ICL_STR=" | ICL: $((USB_ICL / 1000)) mA"
+    IP_ADDR=$(ip -4 addr show wlan0 2>/dev/null | extract_ip)
+    [ -z "$IP_ADDR" ] && IP_ADDR=$(ip -4 addr show 2>/dev/null | extract_ip)
+    [ -z "$IP_ADDR" ] && IP_ADDR="Disconnected"
+
+    MAC_ADDR=$(read_val /sys/class/net/wlan0/address)
+    if [ -z "$MAC_ADDR" ]; then
+        MAC_ADDR=$(ip link show wlan0 2>/dev/null | {
+            while read -r line; do
+                case "$line" in
+                    *"link/ether "*)
+                        set -- $line
+                        while [ $# -gt 0 ]; do
+                            if [ "$1" = "link/ether" ] && [ -n "$2" ]; then
+                                echo "$2"
+                                break
+                            fi
+                            shift
+                        done
+                        break
+                        ;;
+                esac
+            done
+        })
     fi
-    TYPE_STR=""
-    [ -n "$USB_TYPE" ] && [ "$USB_TYPE" != "Unknown" ] && TYPE_STR=" (${USB_TYPE})"
-    PWR_STR=""
-    [ -n "$BAT_PWR" ] && PWR_STR=" | ~${BAT_PWR}"
-    CHG_STR="${QC_STR}${TYPE_STR}${ICL_STR}${PWR_STR}"
-else
-    CHG_STR="Unplugged"
-    [ -n "$BAT_PWR" ] && CHG_STR="${CHG_STR} (~${BAT_PWR} draw)"
-fi
+    [ -z "$MAC_ADDR" ] && MAC_ADDR="Hidden (No Root)"
 
-TCP_CC=$(read_val /proc/sys/net/ipv4/tcp_congestion_control)
-[ -z "$TCP_CC" ] && TCP_CC="N/A"
-MGLRU=$(read_val /sys/kernel/mm/lru_gen/enabled)
-case "$MGLRU" in
-    "") MGLRU_STR="N/A" ;;
-    "0x0000"|"0") MGLRU_STR="Disabled ($MGLRU)" ;;
-    *) MGLRU_STR="Enabled ($MGLRU)" ;;
+    BAT_CAP=$(read_val /sys/class/power_supply/battery/capacity)
+    BAT_HEALTH=$(read_val /sys/class/power_supply/battery/health)
+    BAT_STATUS=$(read_val /sys/class/power_supply/battery/status)
+    BAT_TEMP_RAW=$(read_val /sys/class/power_supply/battery/temp)
+    BAT_VOLT_RAW=$(read_val /sys/class/power_supply/battery/voltage_now)
+    BAT_CURR_RAW=$(read_val /sys/class/power_supply/battery/current_now)
+    BAT_FULL=$(read_val /sys/class/power_supply/battery/charge_full)
+    BAT_DESIGN=$(read_val /sys/class/power_supply/battery/charge_full_design)
+
+    if [ -n "$BAT_TEMP_RAW" ]; then
+        BAT_T_ABS=${BAT_TEMP_RAW#-}
+        BAT_TEMP="$((BAT_TEMP_RAW / 10)).$((BAT_T_ABS % 10))°C"
+    else
+        BAT_TEMP="?"
+    fi
+
+    if [ -n "$BAT_VOLT_RAW" ]; then
+        BAT_MV=$((BAT_VOLT_RAW / 10000))
+        BAT_VR=$((BAT_MV % 100))
+        [ "$BAT_VR" -lt 10 ] && BAT_VR="0$BAT_VR"
+        BAT_VOLT="$((BAT_MV / 100)).${BAT_VR}V"
+    else
+        BAT_VOLT="?"
+    fi
+
+    [ -n "$BAT_CURR_RAW" ] && BAT_CURR=$((BAT_CURR_RAW / 1000)) || BAT_CURR="?"
+
+    BAT_LIFE=""
+    if [ -n "$BAT_FULL" ] && [ -n "$BAT_DESIGN" ] && [ "$BAT_DESIGN" -gt 0 ] 2>/dev/null; then
+        BF_MAH=$((BAT_FULL / 1000))
+        BD_MAH=$((BAT_DESIGN / 1000))
+        if [ "$BD_MAH" -gt 0 ]; then
+            BAT_PCT=$(((BF_MAH * 100) / BD_MAH))
+            BAT_LIFE=" | Cap: ${BF_MAH}/${BD_MAH} mAh (${BAT_PCT}%)"
+        fi
+    fi
+
+    FORCE_FC=$(read_val /sys/kernel/fast_charge/force_fast_charge)
+    case "$FORCE_FC" in
+        1) FC_STR="6A" ;;
+        0) FC_STR="Stock" ;;
+        *) FC_STR="N/A" ;;
+    esac
+
+    FAS_EN=$(read_val /sys/kernel/e404/fas)
+    case "$FAS_EN" in
+        1) FAS_STR="On" ;;
+        0) FAS_STR="Off" ;;
+        *) FAS_STR="N/A" ;;
+    esac
+
+    LYB_OV=$(read_val /sys/kernel/e404/lyb/override)
+    LYB_GM=$(read_val /sys/kernel/e404/lyb/touch_game_mode)
+    if [ "$LYB_OV" = "2" ] && [ "$LYB_GM" = "1" ]; then
+        GAME_STR=" | GameTouch=On"
+    else
+        GAME_STR=""
+    fi
+
+    USB_ONLINE=$(read_val /sys/class/power_supply/usb/online)
+    USB_TYPE=$(read_val /sys/class/power_supply/usb/real_type)
+    QC_TYPE=$(read_val /sys/class/power_supply/usb/quick_charge_type)
+    USB_ICL=$(read_val /sys/class/power_supply/usb/current_max)
+
+    case "$QC_TYPE" in
+        3) QC_STR="Turbo" ;;
+        2) QC_STR="Flash" ;;
+        1) QC_STR="Fast" ;;
+        0) QC_STR="Normal" ;;
+        *) QC_STR="Standard" ;;
+    esac
+
+    BAT_PWR=""
+    if [ -n "$BAT_VOLT_RAW" ] && [ -n "$BAT_CURR_RAW" ]; then
+        BAT_VOLT_MV=$((BAT_VOLT_RAW / 1000))
+        BAT_CURR_MA=$((BAT_CURR_RAW / 1000))
+        BAT_CURR_ABS=${BAT_CURR_MA#-}
+        if [ "$BAT_VOLT_MV" -gt 0 ] 2>/dev/null; then
+            BAT_MW=$(((BAT_VOLT_MV * BAT_CURR_ABS) / 1000))
+            BAT_PWR="$((BAT_MW / 1000)).$(((BAT_MW % 1000) / 100))W"
+        fi
+    fi
+
+    if [ "$USB_ONLINE" = "1" ] || [ "$BAT_STATUS" = "Charging" ]; then
+        ICL_STR=""
+        if [ -n "$USB_ICL" ] && [ "$USB_ICL" -gt 0 ] 2>/dev/null; then
+            ICL_STR=" | ICL: $((USB_ICL / 1000)) mA"
+        fi
+        TYPE_STR=""
+        [ -n "$USB_TYPE" ] && [ "$USB_TYPE" != "Unknown" ] && TYPE_STR=" (${USB_TYPE})"
+        PWR_STR=""
+        [ -n "$BAT_PWR" ] && PWR_STR=" | ~${BAT_PWR}"
+        CHG_STR="${QC_STR}${TYPE_STR}${ICL_STR}${PWR_STR}"
+    else
+        CHG_STR="Unplugged"
+        [ -n "$BAT_PWR" ] && CHG_STR="${CHG_STR} (~${BAT_PWR} draw)"
+    fi
+
+    TCP_CC=$(read_val /proc/sys/net/ipv4/tcp_congestion_control)
+    [ -z "$TCP_CC" ] && TCP_CC="N/A"
+    MGLRU=$(read_val /sys/kernel/mm/lru_gen/enabled)
+    case "$MGLRU" in
+        "") MGLRU_STR="N/A" ;;
+        "0x0000"|"0") MGLRU_STR="Disabled ($MGLRU)" ;;
+        *) MGLRU_STR="Enabled ($MGLRU)" ;;
+    esac
+    IO_SCHED=$(extract_comp_algo /sys/block/sda/queue/scheduler)
+    [ -z "$IO_SCHED" ] && IO_SCHED=$(read_val /sys/block/sda/queue/scheduler | sed -n 's/.*\[\([^]]*\)\].*/\1/p')
+    ABOOST=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adrenoboost)
+    ABOOST_STR=""
+    [ -n "$ABOOST" ] && ABOOST_STR=" | ABoost=${ABOOST}"
+    IO_STR=""
+    [ -n "$IO_SCHED" ] && IO_STR=" | IO=${IO_SCHED}"
+
+    printf '%s\n' \
+        "" \
+        "${Y}  ____   ___   ____  ___  ${N}  ${C}E404 CYBERNETIC FETCH${N}" \
+        "${Y}"' |  _ \ / _ \ / ___|/ _ \ '"${N}  ${W}Credit  :${N} ${G}Dalu Raziq Hidayatullah${N}" \
+        "${Y}"' | |_) | | | | |   | | | |'"${N}  ${W}Device  :${N} ${MODEL} (${CODENAME})" \
+        "${Y}"' |  __/| |_| | |___| |_| |'"${N}  ${W}Android :${N} ${ANDROID_VER:-N/A} | ${W}Kernel:${N} ${KERNEL_VER}" \
+        "${Y}"' |_|    \___/ \____|\___/ '"${N}  ${W}CPU     :${N} ${CPU_PCT} (${F0}/${F4}/${F7} MHz)" \
+        "${C}  >> E404 KERNEL VAYU <<  ${N}  ${W}GPU     :${N} ${GPU_STR}" \
+        "                            ${W}RAM     :${N} ${RAM_STR}" \
+        "                            ${W}ZRAM    :${N} ${ZRAM_STR}" \
+        "                            ${W}IP Addr :${N} ${IP_ADDR}" \
+        "                            ${W}MAC Addr:${N} ${MAC_ADDR}" \
+        "                            ${W}Battery :${N} ${BAT_CAP:-?}% (${BAT_STATUS:-?}, ${BAT_HEALTH:-?}) ${BAT_TEMP} | ${BAT_VOLT} | ${BAT_CURR} mA${BAT_LIFE}" \
+        "                            ${W}Charging:${N} ${CHG_STR}" \
+        "                            ${W}Tuning  :${N} TCP=${TCP_CC} | FastChg=${FC_STR} | FAS=${FAS_STR}${GAME_STR}${ABOOST_STR}${IO_STR} | MGLRU=${MGLRU_STR}"
+    [ -n "$WATCH_HINT" ] && printf '%s\n' "                            ${C}${WATCH_HINT}${N}"
+    printf '\n'
+}
+
+render_ram() {
+    WATCH_HINT="$1"
+    MEM_TOT=0; MEM_FREE=0; MEM_AVAIL=""; MEM_BUF=0; MEM_CACHED=0; MEM_SRECL=0
+    SWAP_TOT=0; SWAP_FREE=0
+
+    if [ -r /proc/meminfo ]; then
+        while read -r k v _; do
+            case "$k" in
+                MemTotal:) MEM_TOT=$v ;;
+                MemFree:) MEM_FREE=$v ;;
+                MemAvailable:) MEM_AVAIL=$v ;;
+                Buffers:) MEM_BUF=$v ;;
+                Cached:) MEM_CACHED=$v ;;
+                SReclaimable:) MEM_SRECL=$v ;;
+                SwapTotal:) SWAP_TOT=$v ;;
+                SwapFree:) SWAP_FREE=$v ;;
+            esac
+        done < /proc/meminfo
+    fi
+    [ -z "$MEM_AVAIL" ] && MEM_AVAIL=$MEM_FREE
+
+    TOT_MB=$((MEM_TOT / 1024))
+    AVAIL_MB=$((MEM_AVAIL / 1024))
+    FREE_MB=$((MEM_FREE / 1024))
+    USED_MB=$((TOT_MB - AVAIL_MB))
+    CACHE_MB=$(((MEM_BUF + MEM_CACHED + MEM_SRECL) / 1024))
+    [ "$TOT_MB" -gt 0 ] && AVAIL_PCT10=$(((AVAIL_MB * 1000) / TOT_MB)) || AVAIL_PCT10=0
+    [ "$TOT_MB" -gt 0 ] && USED_PCT10=$(((USED_MB * 1000) / TOT_MB)) || USED_PCT10=0
+
+    SW_TOT_MB=$((SWAP_TOT / 1024))
+    SW_FREE_MB=$((SWAP_FREE / 1024))
+    SW_USED_MB=$((SW_TOT_MB - SW_FREE_MB))
+
+    Z_ALGO=$(extract_comp_algo)
+    Z_ORIG_MB=0; Z_COMPR_MB=0; Z_MEM_MB=0; Z_RATIO="N/A"
+    if [ -r /sys/block/zram0/mm_stat ]; then
+        read -r z_orig z_compr z_mem _ < /sys/block/zram0/mm_stat
+        Z_ORIG_MB=$(bytes_to_mb "$z_orig")
+        Z_COMPR_MB=$(bytes_to_mb "$z_compr")
+        Z_MEM_MB=$(bytes_to_mb "$z_mem")
+        if [ "$Z_COMPR_MB" -gt 0 ] 2>/dev/null; then
+            zr10=$(((Z_ORIG_MB * 10) / Z_COMPR_MB))
+            Z_RATIO="$((zr10 / 10)).$((zr10 % 10))x"
+        fi
+    fi
+
+    ION_KB=$(read_val /sys/kernel/ion/total_pools_kb)
+    [ -n "$ION_KB" ] && ION_STR="$((ION_KB / 1024)) MB" || ION_STR="N/A"
+    SWAPPINESS=$(read_val /proc/sys/vm/swappiness)
+    PG_CLUSTER=$(read_val /proc/sys/vm/page-cluster)
+    MGLRU=$(read_val /sys/kernel/mm/lru_gen/enabled)
+    [ -z "$MGLRU" ] && MGLRU="N/A"
+
+    printf '%s\n' \
+        "" \
+        "${C}E404 RAM & ZRAM MONITOR${N}  (${W}Credit:${N} ${G}Dalu Raziq Hidayatullah${N})" \
+        "  ${W}RAM Total    :${N} ${TOT_MB} MB" \
+        "  ${W}RAM Available:${N} ${G}${AVAIL_MB} MB ($((AVAIL_PCT10 / 10)).$((AVAIL_PCT10 % 10))%)${N} | FreeRaw: ${FREE_MB} MB" \
+        "  ${W}RAM Used     :${N} ${Y}${USED_MB} MB ($((USED_PCT10 / 10)).$((USED_PCT10 % 10))%)${N} | Cache+Slab: ${CACHE_MB} MB" \
+        "  ${W}Swap (ZRAM)  :${N} ${SW_USED_MB} / ${SW_TOT_MB} MB used (Free: ${SW_FREE_MB} MB)" \
+        "  ${W}ZRAM Detail  :${N} Algo=${Z_ALGO} | Orig=${Z_ORIG_MB} MB -> Compr=${Z_COMPR_MB} MB (Mem=${Z_MEM_MB} MB, Ratio=${Z_RATIO})" \
+        "  ${W}ION Pool     :${N} ${ION_STR}" \
+        "  ${W}VM Tuning    :${N} swappiness=${SWAPPINESS:-?} | page-cluster=${PG_CLUSTER:-?} | MGLRU=${MGLRU}"
+    [ -n "$WATCH_HINT" ] && printf '%s\n' "  ${C}${WATCH_HINT}${N}"
+    printf '\n'
+}
+
+handle_ram() {
+    case "$1" in
+        "") render_ram "" ;;
+        -w|--watch|watch)
+            trap 'printf "\n"; exit 0' INT TERM
+            while true; do
+                printf '\033[H\033[J'
+                render_ram "[Live 1s refresh | Ctrl+C to stop]"
+                sleep 0.8 2>/dev/null || sleep 1
+            done
+            ;;
+        *)
+            printf 'Usage: e404 ram [-w]\n' >&2
+            return 1
+            ;;
+    esac
+}
+
+set_io_sched() {
+    sched_node="/sys/block/sda/queue/scheduler"
+    target="$1"
+    [ -w "$sched_node" ] || return 0
+    avail=$(cat "$sched_node" 2>/dev/null)
+    case " $avail " in
+        *" $target "*|*" [$target] "*)
+            printf '%s' "$target" > "$sched_node" 2>/dev/null || true
+            ;;
+    esac
+}
+
+handle_profile() {
+    fas_node="/sys/kernel/e404/fas"
+    fas_prof_node="/sys/module/fas/parameters/fas_profile"
+    ov_node="/sys/kernel/e404/lyb/override"
+    gm_node="/sys/kernel/e404/lyb/touch_game_mode"
+    am_node="/sys/kernel/e404/lyb/touch_active_mode"
+    gpu_idle="/sys/class/kgsl/kgsl-3d0/idle_timer"
+    kgsl_zero="/sys/kernel/e404/kgsl_skip_zeroing"
+    idler_node="/sys/module/governor_msm_adreno_tz/parameters/adreno_idler_active"
+    boost_node="/sys/module/governor_msm_adreno_tz/parameters/adrenoboost"
+
+    if [ -z "$1" ]; then
+        cur_fas=$(read_val "$fas_node")
+        cur_fp=$(read_val "$fas_prof_node")
+        cur_ov=$(read_val "$ov_node")
+        cur_gm=$(read_val "$gm_node")
+        cur_idle=$(read_val "$gpu_idle")
+        cur_ab=$(read_val "$boost_node")
+        cur_idler=$(read_val "$idler_node")
+        if [ "$cur_fas" = "0" ] || [ "$cur_fp" = "0" ]; then
+            prof="battery"
+        elif [ "$cur_fas" = "1" ] && { [ "$cur_fp" = "2" ] || { [ "$cur_ov" = "2" ] && [ "$cur_gm" = "1" ]; }; }; then
+            prof="performance"
+        elif [ "$cur_fas" = "1" ]; then
+            prof="balanced"
+        else
+            prof="custom"
+        fi
+        printf 'Profile: %s (FAS=%s[%s] | GameTouch=%s | GPU idle=%sms, Idler=%s, ABoost=%s)\n' \
+            "$prof" "${cur_fas:-N/A}" "${cur_fp:-1}" "${cur_gm:-N/A}" "${cur_idle:-N/A}" "${cur_idler:-N/A}" "${cur_ab:-N/A}"
+        return 0
+    fi
+
+    case "$1" in
+        battery|bat)
+            write_node "$fas_node" "1" "FAS Boost" || return 1
+            [ -e "$fas_prof_node" ] && write_node "$fas_prof_node" "0" "FAS Profile"
+            write_node "$ov_node" "0" "Touch Override" || return 1
+            write_node "$gm_node" "0" "Touch Game Mode" || return 1
+            write_node "$am_node" "0" "Touch Active Mode" || return 1
+            [ -e "$idler_node" ] && write_node "$idler_node" "Y" "Adreno Idler"
+            [ -e "$boost_node" ] && write_node "$boost_node" "0" "AdrenoBoost"
+            [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "0" "KGSL Skip Zeroing"
+            [ -e "$gpu_idle" ] && write_node "$gpu_idle" "50" "GPU Idle Timer"
+            set_io_sched "mq-deadline"
+            printf 'Profile applied: Battery (FAS=Battery, Idler=1, ABoost=0, GPU idle=50ms)\n'
+            ;;
+        balanced|bal)
+            write_node "$fas_node" "1" "FAS Boost" || return 1
+            [ -e "$fas_prof_node" ] && write_node "$fas_prof_node" "1" "FAS Profile"
+            write_node "$ov_node" "0" "Touch Override" || return 1
+            write_node "$gm_node" "0" "Touch Game Mode" || return 1
+            write_node "$am_node" "0" "Touch Active Mode" || return 1
+            [ -e "$idler_node" ] && write_node "$idler_node" "Y" "Adreno Idler"
+            [ -e "$boost_node" ] && write_node "$boost_node" "0" "AdrenoBoost"
+            [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "0" "KGSL Skip Zeroing"
+            [ -e "$gpu_idle" ] && write_node "$gpu_idle" "80" "GPU Idle Timer"
+            set_io_sched "kyber"
+            printf 'Profile applied: Balanced (FAS=Balanced, Idler=1, ABoost=0, IO=kyber)\n'
+            ;;
+        performance|perf|gaming|game)
+            write_node "$fas_node" "1" "FAS Boost" || return 1
+            [ -e "$fas_prof_node" ] && write_node "$fas_prof_node" "2" "FAS Profile"
+            write_node "$ov_node" "2" "Touch Override" || return 1
+            write_node "$gm_node" "1" "Touch Game Mode" || return 1
+            write_node "$am_node" "1" "Touch Active Mode" || return 1
+            [ -e "$idler_node" ] && write_node "$idler_node" "N" "Adreno Idler"
+            [ -e "$boost_node" ] && write_node "$boost_node" "2" "AdrenoBoost"
+            [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "1" "KGSL Skip Zeroing"
+            [ -e "$gpu_idle" ] && write_node "$gpu_idle" "120" "GPU Idle Timer"
+            set_io_sched "kyber"
+            printf 'Profile applied: Performance/Gaming (FAS=Gaming, ABoost=2, Touch=1, IO=kyber)\n'
+            ;;
+        *)
+            printf 'Unknown profile: %s (use battery, balanced, or performance)\n' "$1" >&2
+            return 1
+            ;;
+    esac
+}
+
+handle_check() {
+    SE_STATE="Unknown"
+    [ -r /sys/fs/selinux/enforce ] && SE_RAW=$(read_val /sys/fs/selinux/enforce) && {
+        [ "$SE_RAW" = "1" ] && SE_STATE="Enforcing" || SE_STATE="Permissive"
+    }
+    PSI_MEM=$(sed -n 's/^some //p' /proc/pressure/memory 2>/dev/null)
+    IO_SCHED=$(read_val /sys/block/sda/queue/scheduler)
+    IO_RA=$(read_val /sys/block/sda/queue/read_ahead_kb)
+    IO_ROT=$(read_val /sys/block/sda/queue/rotational)
+    BPF_UNPRIV=$(read_val /proc/sys/kernel/unprivileged_bpf_disabled)
+    ZRAM_ALG=$(read_val /sys/block/zram0/comp_algorithm)
+    ZRAM_BD=$(read_val /sys/block/zram0/backing_dev)
+    MGLRU_EN=$(read_val /sys/kernel/mm/lru_gen/enabled)
+    MGLRU_TTL=$(read_val /sys/kernel/mm/lru_gen/min_ttl_ms)
+    ABOOST=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adrenoboost)
+    A_IDLER=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adreno_idler_active)
+    FAS_PROF=$(read_val /sys/module/fas/parameters/fas_profile)
+    FC_EN=$(read_val /sys/kernel/fast_charge/force_fast_charge)
+
+    printf '%s\n' \
+        "" \
+        "${C}E404 SYSTEM & STEALTH DIAGNOSTICS${N}" \
+        "  ${W}Kernel    :${N} $(uname -r)" \
+        "  ${W}SELinux   :${N} ${SE_STATE} | unpriv_bpf_disabled=${BPF_UNPRIV:-N/A}" \
+        "  ${W}MGLRU     :${N} enabled=${MGLRU_EN:-N/A} min_ttl=${MGLRU_TTL:-N/A}ms" \
+        "  ${W}PSI Mem   :${N} ${PSI_MEM:-N/A}" \
+        "  ${W}ZRAM      :${N} ${ZRAM_ALG:-N/A} (writeback=${ZRAM_BD:-none})" \
+        "  ${W}UFS sda   :${N} ${IO_SCHED:-N/A} | ra=${IO_RA:-N/A}KB | rot=${IO_ROT:-N/A}" \
+        "  ${W}CPU / GPU :${N} FAS_prof=${FAS_PROF:-N/A} | AdrenoIdler=${A_IDLER:-N/A} | ABoost=${ABOOST:-N/A}" \
+        "  ${W}TurboChg  :${N} force_fast_charge=${FC_EN:-N/A} (6A/33W)" \
+        ""
+}
+
+watch_loop() {
+    trap 'printf "\n"; exit 0' INT TERM
+    while true; do
+        printf '\033[H\033[J'
+        render_fetch "[Live 1s refresh | Ctrl+C to stop]"
+        sleep 0.8 2>/dev/null || sleep 1
+    done
+}
+
+case "$1" in
+    "") render_fetch "" ;;
+    -w|--watch|watch) watch_loop ;;
+    ram) handle_ram "$2" ;;
+    profile|prof) handle_profile "$2" ;;
+    fc) handle_fc "$2" ;;
+    fas) handle_fas "$2" ;;
+    game) handle_game "$2" ;;
+    check|status) handle_check ;;
+    -h|--help|help) show_usage ;;
+    *)
+        printf 'Unknown option: %s\n' "$1" >&2
+        show_usage >&2
+        exit 1
+        ;;
 esac
-
-printf '%s\n' \
-    "" \
-    "${Y}  ____   ___   ____  ___  ${N}  ${C}E404 CYBERNETIC FETCH${N}" \
-    "${Y}"' |  _ \ / _ \ / ___|/ _ \ '"${N}  ${W}Device  :${N} ${G}${MODEL} (${CODENAME})${N}" \
-    "${Y}"' | |_) | | | | |   | | | |'"${N}  ${W}Android :${N} ${ANDROID_VER:-N/A} | ${W}Kernel:${N} ${KERNEL_VER}" \
-    "${Y}"' |  __/| |_| | |___| |_| |'"${N}  ${W}CPU     :${N} ${CPU_PCT} (${F0}/${F4}/${F7} MHz)" \
-    "${Y}"' |_|    \___/ \____|\___/ '"${N}  ${W}GPU     :${N} ${GPU_STR}" \
-    "${C}  >> E404 KERNEL VAYU <<  ${N}  ${W}RAM     :${N} ${RAM_STR}" \
-    "                            ${W}ZRAM    :${N} ${ZRAM_STR}" \
-    "                            ${W}IP Addr :${N} ${IP_ADDR}" \
-    "                            ${W}MAC Addr:${N} ${MAC_ADDR}" \
-    "                            ${W}Battery :${N} ${BAT_CAP:-?}% (${BAT_STATUS:-?}, ${BAT_HEALTH:-?}) ${BAT_TEMP} | ${BAT_VOLT} | ${BAT_CURR} mA${BAT_LIFE}" \
-    "                            ${W}Charging:${N} ${CHG_STR}" \
-    "                            ${W}Tuning  :${N} TCP=${TCP_CC} | FastChg=${FC_STR} | FAS=${FAS_STR} | MGLRU=${MGLRU_STR}" \
-    ""

@@ -271,6 +271,9 @@ static int LZ4_isAligned(const void *ptr, size_t alignment)
 *  Types
 **************************************/
 #include <linux/types.h>
+#ifdef __KERNEL__
+#include <linux/slab.h>
+#endif
 typedef uint8_t BYTE;
 typedef uint16_t U16;
 typedef uint32_t U32;
@@ -1720,6 +1723,11 @@ int LZ4_compress_fast(const char *src, char *dest, int srcSize, int dstCapacity,
 		LZ4_stream_t)); /* malloc-calloc always properly aligned */
 	if (ctxPtr == NULL)
 		return 0;
+#elif defined(__KERNEL__)
+	LZ4_stream_t *const ctxPtr = kmalloc(sizeof(LZ4_stream_t),
+					     GFP_NOWAIT | __GFP_NOWARN);
+	if (ctxPtr == NULL)
+		return 0;
 #else
 	LZ4_stream_t ctx;
 	LZ4_stream_t *const ctxPtr = &ctx;
@@ -1729,6 +1737,8 @@ int LZ4_compress_fast(const char *src, char *dest, int srcSize, int dstCapacity,
 
 #if (LZ4_HEAPMODE)
 	FREEMEM(ctxPtr);
+#elif defined(__KERNEL__)
+	kfree(ctxPtr);
 #endif
 	return result;
 }
@@ -1797,9 +1807,15 @@ int LZ4_compress_destSize_extState(void *state, const char *src, char *dst,
 int LZ4_compress_destSize(const char *src, char *dst, int *srcSizePtr,
 			  int targetDstSize)
 {
+	int result;
 #if (LZ4_HEAPMODE)
 	LZ4_stream_t *const ctx = (LZ4_stream_t *)ALLOC(sizeof(
 		LZ4_stream_t)); /* malloc-calloc always properly aligned */
+	if (ctx == NULL)
+		return 0;
+#elif defined(__KERNEL__)
+	LZ4_stream_t *const ctx = kmalloc(sizeof(LZ4_stream_t),
+					  GFP_NOWAIT | __GFP_NOWARN);
 	if (ctx == NULL)
 		return 0;
 #else
@@ -1807,11 +1823,13 @@ int LZ4_compress_destSize(const char *src, char *dst, int *srcSizePtr,
 	LZ4_stream_t *const ctx = &ctxBody;
 #endif
 
-	int result = LZ4_compress_destSize_extState_internal(
+	result = LZ4_compress_destSize_extState_internal(
 		ctx, src, dst, srcSizePtr, targetDstSize, 1);
 
 #if (LZ4_HEAPMODE)
 	FREEMEM(ctx);
+#elif defined(__KERNEL__)
+	kfree(ctx);
 #endif
 	return result;
 }

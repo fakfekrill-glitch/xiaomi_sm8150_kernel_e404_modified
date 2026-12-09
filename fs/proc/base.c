@@ -2181,8 +2181,12 @@ static int map_files_d_revalidate(struct dentry *dentry, unsigned int flags)
 		goto out;
 
 	if (!dname_to_vma_addr(dentry, &vm_start, &vm_end)) {
+		struct vm_area_struct *vma;
+
 		down_read(&mm->mmap_sem);
-		exact_vma_exists = !!find_exact_vma(mm, vm_start, vm_end);
+		vma = find_exact_vma(mm, vm_start, vm_end);
+		exact_vma_exists = vma &&
+				   !susfs_is_hidden_sus_map_file(vma->vm_file);
 		up_read(&mm->mmap_sem);
 	}
 
@@ -2333,7 +2337,7 @@ static struct dentry *proc_map_files_lookup(struct inode *dir,
 	if (!vma)
 		goto out_no_vma;
 
-	if (vma->vm_file)
+	if (vma->vm_file && !susfs_is_hidden_sus_map_file(vma->vm_file))
 		result = proc_map_files_instantiate(dir, dentry, task,
 				(void *)(unsigned long)vma->vm_file->f_mode);
 
@@ -2395,7 +2399,9 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 	 */
 
 	for (vma = mm->mmap, pos = 2; vma; vma = vma->vm_next) {
-		if (vma->vm_file && ++pos > ctx->pos)
+		if (vma->vm_file &&
+		    !susfs_is_hidden_sus_map_file(vma->vm_file) &&
+		    ++pos > ctx->pos)
 			nr_files++;
 	}
 
@@ -2413,7 +2419,8 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 		}
 		for (i = 0, vma = mm->mmap, pos = 2; vma;
 				vma = vma->vm_next) {
-			if (!vma->vm_file)
+			if (!vma->vm_file ||
+			    susfs_is_hidden_sus_map_file(vma->vm_file))
 				continue;
 			if (++pos <= ctx->pos)
 				continue;

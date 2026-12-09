@@ -45,30 +45,33 @@ Repository branch layout:
 ## Known Features
 
 ### 1. Upstream Base, Modern Android Backports, and Debloat
-- Backports Linux `5.15` Android Binder IPC, the `clone3()` syscall, and `bpf_atomic` instructions required by Android 15 to 17+ ART and `NetBpfLoad`.
+- Backports Linux `5.15` Android Binder IPC, the `clone3()` syscall, and `bpf_atomic` instructions required by Android 15 to 17+ ART and `NetBpfLoad`, with `CONFIG_BPF_UNPRIV_DEFAULT_OFF=y` enabled for syscall hardening.
 - Backports Linux `5.10` RCU and `5.10` ZRAM subsystems onto `4.14.356`, paired with `scripts/POST-GEN.sh` reporting kernel version `4.19.404R` to userspace.
+- Enables Kryo 485 ARMv8.1 hardware LSE atomics (`CONFIG_ARM64_LSE_ATOMICS=y`), hardware ARM64 CRC32 (`CONFIG_CRYPTO_CRC32_ARM64_CE=y`), ChaCha20 NEON (`CONFIG_CRYPTO_CHACHA20_NEON=y`), bit-sliced NEON AES (`CONFIG_CRYPTO_AES_ARM64_BS=y`), `-mtune=cortex-a76`, selective `-O3` on `mm/`, `kernel/sched/`, and `drivers/gpu/msm/`, plus packed relative relocations (`CONFIG_RELR=y`).
+- Switches SCSI/UFS storage to multi-queue `blk-mq` (`CONFIG_SCSI_MQ_DEFAULT=y`) with `mq-deadline` boot default and runtime-switchable `kyber` support.
 - Fixes slow UI animations on HyperOS and removes the post-reboot 60Hz display refresh rate lock.
 - Keeps multi-IR remote driver support, drops the 140 MHz Adreno GPU idle step, and disables Content Adaptive Backlight Control (CABC).
 - Builds WireGuard natively into the kernel (`CONFIG_WIREGUARD=y`) and keeps `pstore` (`ramoops`) enabled for crash log capture.
 - Disables unused `CONFIG_EDAC` and `CONFIG_QCOM_DLOAD_MODE` error-dump subsystems while compiling both BPF and Non-BPF defconfigs with zero compiler warnings.
 
 ### 2. Multi-Gen LRU (MGLRU) and Memory Management
-- Enables Multi-Gen LRU (`CONFIG_LRU_GEN=y`, `CONFIG_LRU_GEN_ENABLED=y`) configured with 4 page generations (`MAX_NR_GENS = 4`) and 4 refault tiers (`MAX_NR_TIERS = 4`).
+- Enables Multi-Gen LRU (`CONFIG_LRU_GEN=y`, `CONFIG_LRU_GEN_ENABLED=y`, `CONFIG_LRU_GEN_STATS=y`) configured with 4 page generations (`MAX_NR_GENS = 4`) and 4 refault tiers (`MAX_NR_TIERS = 4`), alongside Pressure Stall Information (`CONFIG_PSI=y`).
 - Sets `lru_gen_min_ttl` to `0` ms by default so memory pressure triggers do not stall behind artificial age thresholds before OOM/LMK action.
-- Fixes `vmpressure_global()` in `mm/vmpressure.c` to skip zero-scanned non-critical global events, stopping MGLRU aging and sorting passes from reporting false `pressure = 100` spikes to Simple LMK (`CONFIG_ANDROID_SIMPLE_LMK=y`, minfree `100`, timeout `200` ms).
+- Fixes `vmpressure_global()` in `mm/vmpressure.c` to skip zero-scanned non-critical global events, stopping MGLRU aging and sorting passes from reporting false `pressure = 100` spikes to Simple LMK (`CONFIG_ANDROID_SIMPLE_LMK=y`, minfree `256` MB, timeout `200` ms).
 - Fixes `lru_deactivate_file_fn()` so deactivated clean file pages remain tracked inside MGLRU generational lists rather than falling back to legacy LRU lists.
-- Includes backport stability fixes in `mm/vmscan.c` and page-reclaim paths for `reclaim_state` initialization, `PG_active` bit-clear ordering, `p4d_entry` page-table traversal, IRQ-safe `mm_list->lock` locking, and fork/exec process list tracking.
-- Sets ZSTD as the default ZRAM compressor (`CONFIG_ZRAM_DEF_COMP_ZSTD=y`) and overrides `page_cluster = 0` in `mm/swap.c` so ZRAM reads single requested pages instead of wasting cycles decompressing swap readahead windows.
-- Sets default VM parameters to `vm_swappiness = 100` (`mm/vmscan.c`), `dirty_background_ratio = 5` (`mm/page-writeback.c`), and `sysctl_vfs_cache_pressure = 80` (`fs/dcache.c`).
+- Fixes `clear_shadow_from_swap_cache()` swap-entry radix-tree race, adds ION system-heap pool caps (`128` MB) with atomic accounting, fixes KGSL device-tree node leaks, and guards VFS/SuSFS and `e404_attributes` blocklist state cleanly.
+- Sets LZ4 as the default ZRAM compressor (`CONFIG_ZRAM_DEF_COMP_LZ4=y`, with `ZSTD` and `LZO` available), enables `CONFIG_ZRAM_WRITEBACK=y`, moves `LZ4_compress_fast()` / `LZ4HC_compress_optimal()` workspaces off the kernel stack to heap allocations (`lib/lz4/`), and overrides `page_cluster = 0` in `mm/swap.c` so ZRAM reads single requested pages instead of wasting cycles decompressing swap readahead windows.
+- Sets default VM parameters to `vm_swappiness = 100` (`mm/vmscan.c`), `dirty_background_ratio = 5` / `vm_dirty_ratio = 15` (`mm/page-writeback.c`), `watermark_scale_factor = 100` (`mm/page_alloc.c`), and `sysctl_vfs_cache_pressure = 100` (`fs/dcache.c`).
 
 ### 3. CPU Scheduling, 120Hz Touch Boost (FAS), and IRQ Balancing
-- Uses CASS (`CONFIG_SCHED_CASS=y`) with capacity-aware task placement, Task Utilization Clamping (`CONFIG_UCLAMP_TASK=y`, `CONFIG_UCLAMP_TASK_GROUP=y`, `CONFIG_UCLAMP_ASSIST=y` with 20 buckets), and `HZ = 250`.
+- Uses CASS (`CONFIG_SCHED_CASS=y`) with capacity-aware task placement, Task Utilization Clamping (`CONFIG_UCLAMP_TASK=y`, `CONFIG_UCLAMP_TASK_GROUP=y`, `CONFIG_UCLAMP_ASSIST=y` with 20 buckets), `CONFIG_PELT_UTIL_HALFLIFE_8=y` (`8 ms`), and `HZ = 250`.
 - Tunes `schedutil` (`CONFIG_CPU_FREQ_GOV_SCHEDUTIL=y`) down to `rate_limit_us = 1000` (1 ms) in `kernel/sched/cpufreq_schedutil.c` so frequency scaling responds within an 8.33 ms 120Hz frame budget.
-- Drives refresh-rate-aware CPU touch and render boosting through Frame Aware Scaling (`CONFIG_SCHED_FAS=y` in `kernel/sched/fas.c`), which hooks both touchscreen input (`fas_input_boost_ms = 50`, `150` ms cooldown) and Adreno GPU command-batch completions (`fas_do_cmdbatch_boost()`, `50` to `200` ms adaptive window) without activating duplicate `cpu-boost` handlers (`# CONFIG_CPU_BOOST is not set`):
+- Drives refresh-rate-aware CPU touch and render boosting through Frame Aware Scaling (`CONFIG_SCHED_FAS=y` in `kernel/sched/fas.c`), exposing switchable `fas_profile` (`0`: Battery, `1`: Balanced, `2`: Gaming) and hooking both touchscreen input (`fas_input_boost_ms = 50`, `150` ms cooldown) and Adreno GPU command-batch completions (`fas_do_cmdbatch_boost()`, `50` to `200` ms adaptive window):
   - Above `90Hz` (120Hz mode): sets Little cluster (`0-3`) minimum floor to `1804800` kHz, Big cluster (`4-6`) to `940800` kHz during touch windows, and Prime core (`7`) to `1056000` kHz during touch windows.
   - At `75 to 90Hz`: sets Little cluster (`0-3`) floor to `1401600` kHz, and raises Big and Prime floors to `825600` kHz during touch windows.
   - At `60Hz` or lower: skips FAS boost to preserve idle battery life.
   - Continuous GPU `cmdbatch` frames keep only the Little cluster raised so gaming or scrolling does not lock Big or Prime cores high, while a single-active `fas_wq` (`max_active = 1`) prevents expiry races between touch and frame boost states.
+- Enables Adreno Idler (on by default to drop Adreno 640 clocks quickly during static frames) and switchable AdrenoBoost (`0` to `3` levels) directly inside `msm-adreno-tz`.
 - Enables `CONFIG_DEVFREQ_BOOST=y` for DDR and LLCC memory bus scaling (`3879` MHz boost frequency, `58` ms input boost window, `1000` ms wake boost window).
 - Enables `CONFIG_IRQ_SBALANCE=y` (`10000` ms polling interval, `1024` interrupt threshold) while excluding CPUs `3`, `6`, and `7` (`CONFIG_SBALANCE_EXCLUDE_CPUS="3,6,7"`).
 
@@ -98,7 +101,8 @@ Repository branch layout:
 
 ### 6. Root (`ReSukiSU`) and Stealth (`SuSFS v1.5.5`)
 - Bundles ReSukiSU / BakaSU (`v4.2.0-rc3`) compiled in-tree (`CONFIG_KSU=y`) with `CONFIG_KSU_FEATURE_SULOG=y`, `CONFIG_KSU_FEATURE_ADBROOT=y`, and `CONFIG_KSU_LSM_SECURITY_HOOKS=y`.
-- Integrates SuSFS `v1.5.5` with `SUS_PATH`, `SUS_MOUNT`, `SUS_KSTAT`, `SPOOF_UNAME`, `SPOOF_CMDLINE_OR_BOOTCONFIG`, `OPEN_REDIRECT`, `SUS_MAP`, and `HIDE_KSU_SUSFS_SYMBOLS`.
+- Integrates SuSFS `v1.5.5` with `SUS_PATH`, `SUS_PATH_LOOP` (`susfs_extra_works` refresh), `SUS_MOUNT` + `hide_sus_mnts_for_non_su_procs`, `SUS_KSTAT`, `SPOOF_UNAME`, `SPOOF_CMDLINE_OR_BOOTCONFIG`, `OPEN_REDIRECT`, full `SUS_MAP` (`/proc/<pid>/[maps|smaps|smaps_rollup|map_files]` hiding), `avc_log_spoofing` in `avc_dump_query()`, and `HIDE_KSU_SUSFS_SYMBOLS`.
+- Hardens SELinux query/procfs interfaces (`selinuxfs` `create`/`relabel`/`user`/`member` and app `getprocattr`/`inode_getsecurity`) against leaking `ksu`/`ksu_file` contexts to untrusted app UIDs alongside BakaSU `selinux_hide`.
 - Includes non-GKI 4.14 fixes for `sucompat` `faccessat` / `stat` user-pointer checks and converts stack-heavy buffers in `fs/susfs/` to heap allocations to avoid ThinLTO frame warnings.
 
 ### 7. Built-in `e404` CLI Fetch Tool (`scripts/e404`)
@@ -110,7 +114,7 @@ Flashing either AnyKernel3 zip attempts to install `e404` into `/data/adb/ksu/bi
 - Active Wi-Fi IPv4 address and MAC address
 - Battery percentage, status, health, temperature, voltage, signed current (mA), and learned full vs. design capacity
 - Live charging diagnostics (`Turbo`, `Flash`, `Fast`, or `Normal`, USB `real_type`, active adapter `ICL` in mA, and live wattage estimate `~W`, or `Unplugged` power draw)
-- Feature status line: active TCP congestion control, `FastChg` (`6A`/`Stock`), `FAS` (`On`/`Off`), and MGLRU bitmask (`0x0001`)
+- Interactive tools: `e404 -w` (live telemetry), `e404 ram [-w]` (detailed RAM/ION/ZRAM breakdown), `e404 profile [battery|balanced|performance]` (CPU FAS, GPU Idler/Boost, touch, and I/O scheduler preset switcher), `e404 check` (SELinux, MGLRU, PSI, UFS, ZRAM diagnostics), `e404 fc`, `e404 fas`, and `e404 game`.
 
 ---
 
@@ -133,6 +137,9 @@ Parsed early in `drivers/misc/e404_attributes.c`:
 | `/sys/kernel/e404/batt_capacity_mah` | `0` | Custom capacity override in mAh (`0` uses selected DTSI profile) |
 | `/sys/kernel/e404/file_sync` | `1` | Toggle `fsync` behavior |
 | `/sys/kernel/e404/kgsl_skip_zeroing` | `0` | Adreno KGSL pool zeroing skip toggle |
+| `/sys/module/fas/parameters/fas_profile` | `1` | Active FAS profile (`0`: Battery, `1`: Balanced, `2`: Gaming) |
+| `/sys/module/governor_msm_adreno_tz/parameters/adreno_idler_active` | `Y` | Adreno Idler toggle in `msm-adreno-tz` |
+| `/sys/module/governor_msm_adreno_tz/parameters/adrenoboost` | `0` | AdrenoBoost level (`0` to `3`) |
 
 ---
 
@@ -148,7 +155,7 @@ On QC3 (`cp_qc30.c`), kernel thermal-level throttling and JEITA Charge Pump cuto
 Typing `e404` directly inside MT Manager Terminal often returns `not found` because `/data/local/tmp` and Termux directories sit outside MT Manager's default `$PATH`, and `/data/adb` (`0700 root:root`) blocks non-root traversal. Run it with root via `su -c /data/adb/ksu/bin/e404` (or `su -c sh /data/local/tmp/e404`). If neither file exists after flashing in recovery, `/data` was encrypted or unmounted during the flash; re-flash from a decrypted recovery session or an in-OS kernel flasher app.
 
 ### Block I/O scheduler default
-Both defconfigs retain `CONFIG_DEFAULT_IOSCHED="cfq"` with `# CONFIG_SCSI_MQ_DEFAULT is not set` for compatibility across Android 12 to 17 ROMs, while `CONFIG_MQ_IOSCHED_KYBER=y` and `CONFIG_MQ_IOSCHED_DEADLINE=y` remain built in.
+Both defconfigs enable `CONFIG_SCSI_MQ_DEFAULT=y` (`blk-mq` for Qualcomm UFS 3.0), defaulting to `mq-deadline` at boot while building in `kyber` (`e404 profile` switches cleanly to `kyber`) alongside `cfq` compatibility.
 
 ---
 

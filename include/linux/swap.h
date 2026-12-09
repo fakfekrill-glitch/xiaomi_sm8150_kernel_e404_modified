@@ -476,6 +476,8 @@ extern int try_to_free_swap(struct page *);
 struct backing_dev_info;
 extern int init_swap_address_space(unsigned int type, unsigned long nr_pages);
 extern void exit_swap_address_space(unsigned int type);
+extern void clear_shadow_from_swap_cache(int type, unsigned long begin,
+					 unsigned long end);
 
 #else /* CONFIG_SWAP */
 

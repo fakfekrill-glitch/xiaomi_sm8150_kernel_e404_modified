@@ -168,7 +168,8 @@ struct scan_control {
 
 /*
  * From 0 .. 100.  Higher means more swappy.
- * Set default to 100 to optimize ZRAM ZSTD compression and keep active RAM free.
+ * Tuned for MGLRU + fast LZ4 ZRAM on 8GB RAM to compress cold anon pages
+ * cleanly and keep ample free headroom without ZSTD CPU stalls.
  */
 int vm_swappiness = 100;
 /*
@@ -4006,6 +4007,7 @@ void lru_gen_look_around(struct page_vma_mapped_walk *pvmw)
 		new_gen = lru_gen_from_seq(lruvec->lrugen.max_seq);
 	}
 
+	rcu_read_lock();
 	for_each_set_bit(i, bitmap, MIN_LRU_BATCH) {
 		page = compound_head(pte_page(pte[i]));
 		if (page_memcg_rcu(page) != memcg)
@@ -4020,6 +4022,7 @@ void lru_gen_look_around(struct page_vma_mapped_walk *pvmw)
 		else
 			lru_gen_update_size(lruvec, page, old_gen, new_gen);
 	}
+	rcu_read_unlock();
 
 	if (!walk)
 		spin_unlock_irq(&pgdat->lru_lock);
@@ -4283,7 +4286,9 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 {
 	int type;
 	int scanned;
+	int pages_scanned;
 	int reclaimed;
+	unsigned long prev_scanned;
 	LIST_HEAD(list);
 	struct page *page;
 	enum vm_event_item item;
@@ -4293,7 +4298,7 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 
 	spin_lock_irq(&pgdat->lru_lock);
 
-	scanned = isolate_pages(lruvec, sc, swappiness, &type, &list);
+	pages_scanned = scanned = isolate_pages(lruvec, sc, swappiness, &type, &list);
 
 	if (try_to_inc_min_seq(lruvec, swappiness))
 		scanned++;
@@ -4303,10 +4308,16 @@ static int evict_pages(struct lruvec *lruvec, struct scan_control *sc, int swapp
 
 	spin_unlock_irq(&pgdat->lru_lock);
 
-	if (list_empty(&list))
+	if (list_empty(&list)) {
+		if (scanned && pages_scanned)
+			sc->nr_scanned += pages_scanned;
 		return scanned;
+	}
 
+	prev_scanned = sc->nr_scanned;
 	reclaimed = shrink_page_list(&list, pgdat, sc, 0, NULL, false);
+	if (pages_scanned && sc->nr_scanned - prev_scanned < pages_scanned)
+		sc->nr_scanned = prev_scanned + pages_scanned;
 
 	/*
 	 * To avoid livelock, don't add rejected pages back to the same lists

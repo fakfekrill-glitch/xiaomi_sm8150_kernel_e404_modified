@@ -209,5 +209,8 @@ void susfs_set_avc_log_spoofing(void __user **user_info);
 void susfs_add_sus_map(void __user **user_info);
 void susfs_start_sdcard_monitor_fn(void);
 extern struct work_struct susfs_extra_works;
+extern bool susfs_hide_sus_mnts_for_non_su_procs;
+extern bool susfs_avc_log_spoofing_enabled;
+extern bool susfs_is_current_ksu_domain(void);
 
 #endif

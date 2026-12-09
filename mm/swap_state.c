@@ -146,7 +146,10 @@ int __add_to_swap_cache(struct page *page, swp_entry_t entry, void **shadowp)
 		}
 
 		__radix_tree_replace(&address_space->page_tree, node, slot,
-				     page + i, NULL, NULL);
+				     page + i, workingset_update_node,
+				     address_space);
+		if (item)
+			address_space->nrexceptional--;
 
 		if (shadowp) {
 			VM_BUG_ON(i);
@@ -220,10 +223,15 @@ void __delete_from_swap_cache(struct page *page, void *shadow)
 			continue;
 
 		__radix_tree_replace(&address_space->page_tree,
-				     node, slot, shadow, NULL, NULL);
+				     node, slot, shadow,
+				     workingset_update_node, address_space);
 		set_page_private(page + i, 0);
 	}
 	ClearPageSwapCache(page);
+	if (shadow) {
+		address_space->nrexceptional += nr;
+		smp_wmb();
+	}
 	address_space->nrpages -= nr;
 	__mod_node_page_state(page_pgdat(page), NR_FILE_PAGES, -nr);
 	ADD_CACHE_INFO(del_total, nr);
@@ -672,11 +680,71 @@ int init_swap_address_space(unsigned int type, unsigned long nr_pages)
 	return 0;
 }
 
+void clear_shadow_from_swap_cache(int type, unsigned long begin,
+				  unsigned long end)
+{
+	unsigned long curr = begin;
+
+	for (; curr < end;) {
+		unsigned long flags;
+		struct radix_tree_iter iter;
+		void __rcu **slot;
+		unsigned int idx = curr >> SWAP_ADDRESS_SPACE_SHIFT;
+		struct address_space *spaces = swapper_spaces[type];
+		struct address_space *address_space;
+		unsigned long limit;
+
+		if (!spaces || idx >= nr_swapper_spaces[type])
+			break;
+
+		address_space = &spaces[idx];
+		limit = (idx + 1UL) << SWAP_ADDRESS_SPACE_SHIFT;
+		if (!limit || limit > end)
+			limit = end;
+
+		spin_lock_irqsave(&address_space->tree_lock, flags);
+		if (address_space->nrexceptional) {
+restart:
+			radix_tree_for_each_slot(slot,
+						 &address_space->page_tree,
+						 &iter, curr) {
+				void *old;
+
+				if (iter.index >= limit)
+					break;
+				old = rcu_dereference_raw(*slot);
+				if (!radix_tree_exceptional_entry(old))
+					continue;
+				__radix_tree_replace(&address_space->page_tree,
+						     iter.node, slot, NULL,
+						     workingset_update_node,
+						     address_space);
+				address_space->nrexceptional--;
+				curr = iter.index + 1;
+				if (!curr || curr >= limit)
+					break;
+				goto restart;
+			}
+		}
+		spin_unlock_irqrestore(&address_space->tree_lock, flags);
+
+		curr = limit;
+		if (!curr)
+			break;
+	}
+}
+
 void exit_swap_address_space(unsigned int type)
 {
+	unsigned int i;
 	struct address_space *spaces;
 
 	spaces = swapper_spaces[type];
+	for (i = 0; i < nr_swapper_spaces[type]; i++) {
+		clear_shadow_from_swap_cache(type,
+			(unsigned long)i << SWAP_ADDRESS_SPACE_SHIFT,
+			(unsigned long)(i + 1) << SWAP_ADDRESS_SPACE_SHIFT);
+	}
 	nr_swapper_spaces[type] = 0;
 	rcu_assign_pointer(swapper_spaces[type], NULL);
 	synchronize_rcu();

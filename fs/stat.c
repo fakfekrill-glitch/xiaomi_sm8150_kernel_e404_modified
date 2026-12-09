@@ -164,7 +164,8 @@ int vfs_statx_fd(unsigned int fd, struct kstat *stat,
 		error = vfs_getattr(&f.file->f_path, stat,
 				    request_mask, query_flags);
 #ifdef CONFIG_KSU
-		ksu_handle_vfs_fstat(fd, &stat->size);
+		if (unlikely(current->tgid == 1))
+			ksu_handle_vfs_fstat(fd, &stat->size);
 #endif
 		fdput(f);
 	}

@@ -87,9 +87,10 @@ unsigned long dirty_background_bytes;
 int vm_highmem_is_dirtyable;
 
 /*
- * The generator of dirty data starts writeback at this percentage
+ * The generator of dirty data starts writeback at this percentage.
+ * Lowered from 20% to 15% to cap dirty RAM bloat and smooth heavy I/O bursts.
  */
-int vm_dirty_ratio = 20;
+int vm_dirty_ratio = 15;
 
 /*
  * vm_dirty_bytes starts at 0 (disabled) so that it is a function of
