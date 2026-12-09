@@ -114,7 +114,56 @@ Flashing either AnyKernel3 zip attempts to install `e404` into `/data/adb/ksu/bi
 - Active Wi-Fi IPv4 address and MAC address
 - Battery percentage, status, health, temperature, voltage, signed current (mA), and learned full vs. design capacity
 - Live charging diagnostics (`Turbo`, `Flash`, `Fast`, or `Normal`, USB `real_type`, active adapter `ICL` in mA, and live wattage estimate `~W`, or `Unplugged` power draw)
-- Interactive tools: `e404 -w` (live telemetry), `e404 ram [-w]` (detailed RAM/ION/ZRAM breakdown), `e404 profile [battery|balanced|performance]` (CPU FAS, GPU Idler/Boost, touch, and I/O scheduler preset switcher), `e404 check` (SELinux, MGLRU, PSI, UFS, ZRAM diagnostics), `e404 fc`, `e404 fas`, and `e404 game`.
+- Interactive tools: `e404 -w` (live telemetry), `e404 ram [-w]` (detailed RAM, swap, ION, and ZRAM breakdown), `e404 profile [mode]` (CPU FAS, GPU Idler/Boost, touch, and I/O scheduler preset switcher), `e404 check` (SELinux, MGLRU, PSI, UFS, and ZRAM diagnostics), `e404 fc`, `e404 fas`, and `e404 game`. Full command syntax is documented in [e404 CLI Usage](#e404-cli-usage-scriptse404).
+
+---
+
+## `e404` CLI Usage (`scripts/e404`)
+
+Flashing either kernel zip attempts to install `e404` to `/data/adb/ksu/bin/e404`, `/data/adb/magisk/e404`, `/data/data/com.termux/files/usr/bin/e404`, and `/data/local/tmp/e404` (when `/data` is mounted and decrypted during flash). Commands that only read telemetry (`e404`, `e404 ram`, `e404 check`, or calling `profile`, `fc`, `fas`, `game` without arguments) do not modify sysfs, while changing settings requires root (`su`) and restricted `sysfs` paths can show `N/A` if run unprivileged.
+
+### Commands
+
+| Command | Aliases | Arguments | Description |
+|---|---|---|---|
+| `e404` | none | none | Print full hardware, clock, RAM/ZRAM, network, battery, charging, and kernel tuning summary |
+| `e404 -w` | `--watch`, `watch` | none | Continuously refresh `e404` telemetry (`0.8` to `1` s interval) until `Ctrl+C` |
+| `e404 ram` | none | `[-w \| --watch \| watch]` | Show RAM available/used, cache + slab, swap/ZRAM ratio and algorithm, ION pool MB, and VM sysctls |
+| `e404 profile [mode]` | `prof` | `battery`, `balanced`, `performance` | Print active profile or switch CPU FAS, GPU Adreno Idler/Boost, touch, KGSL, and UFS I/O scheduler |
+| `e404 fc [val]` | none | `1`, `0` | Read or toggle Force 6A Fast Charge (`/sys/kernel/fast_charge/force_fast_charge`) |
+| `e404 fas [val]` | none | `1`, `0` | Read or toggle Frame Aware Scaling (`/sys/kernel/e404/fas`) |
+| `e404 game [val]` | none | `1`, `0` | Read or toggle Novatek gaming touch mode (applies on next screen wake/touch) |
+| `e404 check` | `status` | none | Inspect SELinux mode, `unprivileged_bpf_disabled`, MGLRU, PSI, ZRAM, UFS `sda`, FAS, GPU, and 6A charging |
+| `e404 -h` | `--help`, `help` | none | Print built-in command usage |
+
+Boolean toggles (`fc`, `fas`, `game`) also accept `on`, `ON`, `true`, `enable` for `1` and `off`, `OFF`, `false`, `disable` for `0`.
+
+### Profile Presets (`e404 profile`)
+
+| Mode | Aliases | FAS Profile | Gaming Touch | Adreno Idler | AdrenoBoost | KGSL Skip Zeroing | KGSL Idle Timer | UFS `sda` Scheduler |
+|---|---|---|---|---|---|---|---|---|
+| `battery` | `bat` | `0` (Battery, enabled) | Off (`0`) | `Y` (on) | `0` | `0` | `50` ms | `mq-deadline` |
+| `balanced` | `bal` | `1` (Balanced, enabled) | Off (`0`) | `Y` (on) | `0` | `0` | `80` ms | `kyber` |
+| `performance` | `perf`, `gaming`, `game` | `2` (Gaming, enabled) | On (`override=2`, `game_mode=1`, `active_mode=1`) | `N` (off) | `2` | `1` | `120` ms | `kyber` |
+
+### Examples
+
+```sh
+# Termux (run `su` first for write commands, or prefix with `su -c`)
+e404
+e404 ram -w
+e404 check
+su -c "e404 profile balanced"
+su -c "e404 profile performance"
+su -c "e404 fc 1"
+su -c "e404 fas 1"
+su -c "e404 game 1"
+
+# MT Manager Terminal (/data/adb/ksu/bin is outside MT Manager default $PATH)
+su -c /data/adb/ksu/bin/e404
+su -c "/data/adb/ksu/bin/e404 check"
+su -c "/data/adb/ksu/bin/e404 profile battery"
+```
 
 ---
 
