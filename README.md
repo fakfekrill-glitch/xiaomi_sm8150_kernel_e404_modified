@@ -60,8 +60,8 @@ Repository branch layout:
 - Fixes `vmpressure_global()` in `mm/vmpressure.c` to skip zero-scanned non-critical global events, stopping MGLRU aging and sorting passes from reporting false `pressure = 100` spikes to Simple LMK (`CONFIG_ANDROID_SIMPLE_LMK=y`, minfree `256` MB, timeout `200` ms).
 - Fixes `lru_deactivate_file_fn()` so deactivated clean file pages remain tracked inside MGLRU generational lists rather than falling back to legacy LRU lists.
 - Fixes `clear_shadow_from_swap_cache()` swap-entry radix-tree race, adds ION system-heap pool caps (`128` MB) with atomic accounting, fixes KGSL device-tree node leaks, and guards VFS/SuSFS and `e404_attributes` blocklist state cleanly.
-- Sets LZ4 as the default ZRAM compressor (`CONFIG_ZRAM_DEF_COMP_LZ4=y`, with `ZSTD` & `LZO` available), enables `CONFIG_ZRAM_WRITEBACK=y`, and overrides `page_cluster = 0` in `mm/swap.c` so ZRAM reads single requested pages instead of wasting cycles decompressing swap readahead windows.
-- Sets default VM parameters to `vm_swappiness = 100` (`mm/vmscan.c`), `dirty_background_ratio = 5` / `vm_dirty_ratio = 15` (`mm/page-writeback.c`), and `sysctl_vfs_cache_pressure = 80` (`fs/dcache.c`).
+- Sets LZ4 as the default ZRAM compressor (`CONFIG_ZRAM_DEF_COMP_LZ4=y`, with `ZSTD` and `LZO` available), enables `CONFIG_ZRAM_WRITEBACK=y`, moves `LZ4_compress_fast()` / `LZ4HC_compress_optimal()` workspaces off the kernel stack to heap allocations (`lib/lz4/`), and overrides `page_cluster = 0` in `mm/swap.c` so ZRAM reads single requested pages instead of wasting cycles decompressing swap readahead windows.
+- Sets default VM parameters to `vm_swappiness = 100` (`mm/vmscan.c`), `dirty_background_ratio = 5` / `vm_dirty_ratio = 15` (`mm/page-writeback.c`), `watermark_scale_factor = 100` (`mm/page_alloc.c`), and `sysctl_vfs_cache_pressure = 100` (`fs/dcache.c`).
 
 ### 3. CPU Scheduling, 120Hz Touch Boost (FAS), and IRQ Balancing
 - Uses CASS (`CONFIG_SCHED_CASS=y`) with capacity-aware task placement, Task Utilization Clamping (`CONFIG_UCLAMP_TASK=y`, `CONFIG_UCLAMP_TASK_GROUP=y`, `CONFIG_UCLAMP_ASSIST=y` with 20 buckets), `CONFIG_PELT_UTIL_HALFLIFE_8=y` (`8 ms`), and `HZ = 250`.
@@ -71,7 +71,7 @@ Repository branch layout:
   - At `75 to 90Hz`: sets Little cluster (`0-3`) floor to `1401600` kHz, and raises Big and Prime floors to `825600` kHz during touch windows.
   - At `60Hz` or lower: skips FAS boost to preserve idle battery life.
   - Continuous GPU `cmdbatch` frames keep only the Little cluster raised so gaming or scrolling does not lock Big or Prime cores high, while a single-active `fas_wq` (`max_active = 1`) prevents expiry races between touch and frame boost states.
-- Enables **Adreno Idler** (enabled by default to idle Adreno 640 quickly during static frames) and switchable **AdrenoBoost** (`0`–`3` levels) directly inside `msm-adreno-tz`.
+- Enables Adreno Idler (on by default to drop Adreno 640 clocks quickly during static frames) and switchable AdrenoBoost (`0` to `3` levels) directly inside `msm-adreno-tz`.
 - Enables `CONFIG_DEVFREQ_BOOST=y` for DDR and LLCC memory bus scaling (`3879` MHz boost frequency, `58` ms input boost window, `1000` ms wake boost window).
 - Enables `CONFIG_IRQ_SBALANCE=y` (`10000` ms polling interval, `1024` interrupt threshold) while excluding CPUs `3`, `6`, and `7` (`CONFIG_SBALANCE_EXCLUDE_CPUS="3,6,7"`).
 
@@ -137,6 +137,9 @@ Parsed early in `drivers/misc/e404_attributes.c`:
 | `/sys/kernel/e404/batt_capacity_mah` | `0` | Custom capacity override in mAh (`0` uses selected DTSI profile) |
 | `/sys/kernel/e404/file_sync` | `1` | Toggle `fsync` behavior |
 | `/sys/kernel/e404/kgsl_skip_zeroing` | `0` | Adreno KGSL pool zeroing skip toggle |
+| `/sys/module/fas/parameters/fas_profile` | `1` | Active FAS profile (`0`: Battery, `1`: Balanced, `2`: Gaming) |
+| `/sys/module/governor_msm_adreno_tz/parameters/adreno_idler_active` | `Y` | Adreno Idler toggle in `msm-adreno-tz` |
+| `/sys/module/governor_msm_adreno_tz/parameters/adrenoboost` | `0` | AdrenoBoost level (`0` to `3`) |
 
 ---
 
