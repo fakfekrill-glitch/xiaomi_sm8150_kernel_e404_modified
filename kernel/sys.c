@@ -1190,6 +1190,23 @@ static int override_release(char __user *release, size_t len)
 	return ret;
 }
 
+static bool is_android_settings_task(void)
+{
+	char cmdline[32];
+	int len;
+
+	if ((current_uid().val % 100000) != 1000)
+		return false;
+
+	len = get_cmdline(current, cmdline, sizeof(cmdline) - 1);
+	if (len <= 0 || len >= sizeof(cmdline))
+		return false;
+
+	cmdline[len] = '\0';
+	return !strcmp(cmdline, "com.android.settings") ||
+	       !strncmp(cmdline, "com.android.settings:", 21);
+}
+
 #ifdef CONFIG_KSU_SUSFS_SPOOF_UNAME
 extern void susfs_spoof_uname(struct new_utsname* tmp);
 #endif
@@ -1215,6 +1232,8 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
 	}
 #endif
 	up_read(&uts_sem);
+	if (is_android_settings_task())
+		strlcpy(tmp.release, "6.18.404R", sizeof(tmp.release));
 	if (copy_to_user(name, &tmp, sizeof(tmp)))
 		return -EFAULT;
 

@@ -5897,6 +5897,39 @@ int sched_setscheduler_nocheck(struct task_struct *p, int policy,
 }
 EXPORT_SYMBOL_GPL(sched_setscheduler_nocheck);
 
+int sched_set_fifo(struct task_struct *p)
+{
+	struct sched_attr attr = {
+		.sched_policy	= SCHED_FIFO,
+		.sched_priority	= MAX_USER_RT_PRIO / 2,
+	};
+
+	return sched_setattr_nocheck(p, &attr);
+}
+EXPORT_SYMBOL_GPL(sched_set_fifo);
+
+int sched_set_fifo_low(struct task_struct *p)
+{
+	struct sched_attr attr = {
+		.sched_policy	= SCHED_FIFO,
+		.sched_priority	= 1,
+	};
+
+	return sched_setattr_nocheck(p, &attr);
+}
+EXPORT_SYMBOL_GPL(sched_set_fifo_low);
+
+int sched_set_normal(struct task_struct *p, int nice)
+{
+	struct sched_attr attr = {
+		.sched_policy	= SCHED_NORMAL,
+		.sched_nice	= clamp(nice, MIN_NICE, MAX_NICE),
+	};
+
+	return sched_setattr_nocheck(p, &attr);
+}
+EXPORT_SYMBOL_GPL(sched_set_normal);
+
 static int
 do_sched_setscheduler(pid_t pid, int policy, struct sched_param __user *param)
 {
