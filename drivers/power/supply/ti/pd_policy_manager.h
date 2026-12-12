@@ -63,18 +63,18 @@ enum pm_state {
 #define IBAT_REG_STATUS_SHIFT			1
 
 #define VBAT_REG_STATUS_MASK		(1 << VBAT_REG_STATUS_SHIFT)
-#define IBAT_REG_STATUS_MASK		(1 << VBAT_REG_STATUS_SHIFT)
+#define IBAT_REG_STATUS_MASK		(1 << IBAT_REG_STATUS_SHIFT)
 
 /* voters for usbpd */
 #define STEP_BMS_CHG_VOTER	"STEP_BMS_CHG_VOTER"
 #define BQ_TAPER_FCC_VOTER	"BQ_TAPER_FCC_VOTER"
 
 /* defined for non_verified pps charger maxium fcc */
-#define NON_VERIFIED_PPS_FCC_MAX		3000
-#define MAX_THERMAL_LEVEL			13
+#define NON_VERIFIED_PPS_FCC_MAX		7000
+#define MAX_THERMAL_LEVEL			15
 /* jeita related */
-#define JEITA_WARM_THR			450
-#define JEITA_COOL_NOT_ALLOW_CP_THR			100
+#define JEITA_WARM_THR			480
+#define JEITA_COOL_NOT_ALLOW_CP_THR			50
 #define PDO_MAX_NUM			7
 /*
  * add hysteresis for warm threshold to avoid flash
@@ -85,7 +85,6 @@ enum pm_state {
 /* product related */
 #define LOW_POWER_PPS_CURR_THR			2000
 #define XIAOMI_LOW_POWER_PPS_CURR_MAX			1500
-#define XIAOMI_LOW_POWER_PPS_CURR_MAX			1500
 #define STEP_MV			20
 #define TAPER_VOL_HYS			80
 #define TAPER_WITH_IBUS_HYS			60
@@ -93,7 +92,7 @@ enum pm_state {
 #define BQ_TAPER_HYS_MV			10
 #define BQ_TAPER_DECREASE_STEP_MA			200
 #define PPS_VOL_MAX			11000
-#define PPS_VOL_HYS			500
+#define PPS_VOL_HYS			0
 struct sw_device {
 	bool charge_enabled;
 	bool charge_limited;
@@ -173,9 +172,22 @@ struct usbpd_pm {
 	struct usbpd *pd;
 	struct usbpd_pdo pdo[7];
 
+	int	apdo_min_volt;
 	int	apdo_max_volt;
 	int	apdo_max_curr;
 	int	apdo_selected_pdo;
+
+	int	curr_fcc_limit;
+	int	curr_ibus_limit;
+	int	curr_fcc_lmt;
+	int	curr_ibus_lmt;
+	int	cool_overcharge_timer;
+	int	fc2_taper_timer;
+	int	ibus_lmt_change_timer;
+	int	retry_count;
+	int	tune_vbus_retry;
+	bool	stop_sw;
+	bool	recover;
 
 	int	adapter_voltage;
 	int	adapter_current;

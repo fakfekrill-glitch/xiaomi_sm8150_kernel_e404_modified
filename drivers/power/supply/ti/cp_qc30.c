@@ -62,9 +62,9 @@
 
 
 #define BATT_MAX_CHG_VOLT		4450
-#define BATT_FAST_CHG_CURR		6000
-#define	BUS_OVP_THRESHOLD		12000
-#define	BUS_OVP_ALARM_THRESHOLD		9500
+#define BATT_FAST_CHG_CURR		7000
+#define	BUS_OVP_THRESHOLD		12200
+#define	BUS_OVP_ALARM_THRESHOLD		11500
 
 #define BUS_VOLT_INIT_UP		200
 
@@ -82,6 +82,7 @@
 
 static struct sys_config sys_config = {
 	.bat_volt_lp_lmt		= BAT_VOLT_LOOP_LMT,
+	.normal_bat_volt_lmt		= BAT_VOLT_LOOP_LMT,
 	.ffc_bat_volt_lmt		= BAT_VOLT_LOOP_LMT,
 	.bat_curr_lp_lmt		= BAT_CURR_LOOP_LMT/* + 1000*/,
 	.bus_volt_lp_lmt		= BUS_VOLT_LOOP_LMT,
@@ -144,17 +145,17 @@ static struct power_supply *cp_get_bms_psy(void)
 	return pm_state.bms_psy;
 }
 
-static int cp_get_effective_fcc_val(pm_t pm_state)
+static int cp_get_effective_fcc_val(pm_t *pstate)
 {
 	int effective_fcc_val = 0;
 
-	if (!pm_state.fcc_votable)
-		pm_state.fcc_votable = find_votable("FCC");
+	if (!pstate->fcc_votable)
+		pstate->fcc_votable = find_votable("FCC");
 
-	if (!pm_state.fcc_votable)
+	if (!pstate->fcc_votable)
 		return -EINVAL;
 
-	effective_fcc_val = get_effective_result(pm_state.fcc_votable);
+	effective_fcc_val = get_effective_result(pstate->fcc_votable);
 	effective_fcc_val = effective_fcc_val / 1000;
 	pr_info("effective_fcc_val: %d\n", effective_fcc_val);
 	return effective_fcc_val;
@@ -575,15 +576,20 @@ static int cp_flash2_charge(unsigned int port)
 {
 	static int ibus_limit,ibat_limit;
 	int thermal_level = 0;
-	uint16_t effective_fcc_val = cp_get_effective_fcc_val(pm_state);
-	uint16_t effective_ibus_val = effective_fcc_val/2;
+	int effective_fcc_val = cp_get_effective_fcc_val(&pm_state);
+	int effective_ibus_val;
+	if (effective_fcc_val <= 0)
+		effective_fcc_val = sys_config.bat_curr_lp_lmt;
+	effective_ibus_val = effective_fcc_val / 2;
 	if (ibus_limit == 0)
 		ibus_limit = pm_state.ibus_lmt_curr;
-	ibus_limit = min(effective_ibus_val, pm_state.ibus_lmt_curr);
+	ibus_limit = min_t(int, effective_ibus_val, pm_state.ibus_lmt_curr);
 
 	qc3_get_bms_fastcharge_mode();
 	if (pm_state.bms_fastcharge_mode)
 		sys_config.bat_volt_lp_lmt = sys_config.ffc_bat_volt_lmt;
+	else
+		sys_config.bat_volt_lp_lmt = sys_config.normal_bat_volt_lmt;
 	pr_info("bat_volt_lp_lmt = %d\n", sys_config.bat_volt_lp_lmt);
 	pr_info("ibus_limit: %d\n", ibus_limit);
 
@@ -606,7 +612,7 @@ static int cp_flash2_charge(unsigned int port)
 				pm_state.bq2597x.bus_ocp_fault,
 				pm_state.bq2597x.bat_ucp_alarm,
 				pm_state.bq2597x.vbat_reg);
-	ibat_limit = min(effective_fcc_val, sys_config.bat_curr_lp_lmt);
+	ibat_limit = min_t(int, effective_fcc_val, sys_config.bat_curr_lp_lmt);
 	if (!pm_state.batt_cell_volt_triggered) {
 		cp_get_batt_capacity();
 		if (pm_state.bq2597x.vbat_volt >= 4200 || pm_state.capacity > 29) {
@@ -619,7 +625,7 @@ static int cp_flash2_charge(unsigned int port)
 		}
 	}
 
-	if (pm_state.bq2597x.vbus_volt <= 10500
+	if (pm_state.bq2597x.vbus_volt <= 11200
 		&& pm_state.bq2597x.ibus_curr < ibus_limit-sys_config.ibus_minus_deviation_val
 		&& !pm_state.bq2597x.bus_ocp_alarm
 		&& !pm_state.bq2597x.bus_ovp_alarm
@@ -696,7 +702,7 @@ static bool cp_is_fast_ramp_active(void)
 	if (pm_state.bq2597x.vbat_volt >= sys_config.bat_volt_lp_lmt - 40)
 		return false;
 
-	eff_fcc = cp_get_effective_fcc_val(pm_state);
+	eff_fcc = cp_get_effective_fcc_val(&pm_state);
 	ibat_lmt = eff_fcc > 0 ?
 		min_t(int, eff_fcc, sys_config.bat_curr_lp_lmt) :
 		sys_config.bat_curr_lp_lmt;
@@ -753,9 +759,12 @@ void cp_statemachine(unsigned int port)
 		pm_state.usb_type = 0;
 		pm_state.sw_fc2_init_fail = false;
 		pm_state.sw_near_cv = false;
+		sys_config.bat_volt_lp_lmt = sys_config.normal_bat_volt_lmt;
 		sys_config.bat_curr_lp_lmt = HVDCP3_CLASS_A_BAT_CURRENT_MA;
 		sys_config.bus_curr_lp_lmt = HVDCP3_CLASS_A_BUS_CURRENT_MA;
 		pm_state.ibus_lmt_curr = HVDCP3_CLASS_A_BUS_CURRENT_MA;
+		ibus_lmt_change_timer = 0;
+		fc2_taper_timer = 0;
 		sys_config.ibus_minus_deviation_val = 550;
 		sys_config.ibus_plus_deviation_val = 200;
 		sys_config.ibat_minus_deviation_val = 600;
@@ -899,20 +908,21 @@ void cp_statemachine(unsigned int port)
 			pr_err("vbat volt is ok, enable flash charging\n");
 			if (!pm_state.bq2597x.charge_enabled) {
 				cp_enable_fc(true);
+				msleep(50);
 				cp_check_fc_enabled();
-				if (pm_state.bq2597x.charge_enabled) {
-					if (retry_enable_bq_count > 0)
-						retry_enable_bq_count = 0;
-					cp_move_state(CP_STATE_FLASH2_TUNE);
-					cp_enable_sw(false);
-					cp_update_sw_status();
-				} else {
-					retry_enable_bq_count++;
-					if (retry_enable_bq_count < 5)
-						cp_move_state(CP_STATE_FLASH2_ENTRY_3);
-					else
-						cp_move_state(CP_STATE_SW_ENTRY);
-				}
+			}
+			if (pm_state.bq2597x.charge_enabled) {
+				if (retry_enable_bq_count > 0)
+					retry_enable_bq_count = 0;
+				cp_move_state(CP_STATE_FLASH2_TUNE);
+				cp_enable_sw(false);
+				cp_update_sw_status();
+			} else {
+				retry_enable_bq_count++;
+				if (retry_enable_bq_count < 5)
+					cp_move_state(CP_STATE_FLASH2_ENTRY_3);
+				else
+					cp_move_state(CP_STATE_SW_ENTRY);
 			}
 			ibus_lmt_change_timer = 0;
 			fc2_taper_timer = 0;
@@ -966,24 +976,21 @@ void cp_statemachine(unsigned int port)
 
 static void cp_workfunc(struct work_struct *work)
 {
-	struct power_supply *onsemi_psy;
 	cp_get_usb_type();
+	cp_get_usb_present();
 
 	cp_update_sw_status();
 	cp_update_fc_status();
 
-	cp_statemachine(0);
-
-	cp_get_usb_present();
 	pr_info("pm_state.usb_present: %d\n", pm_state.usb_present);
-	/* check whether usb is present */
+	/* check whether usb is present before stepping the active state machine */
 	if (pm_state.usb_present == 0) {
-		cp_set_qc_bus_protections(HVDCP3_NONE);
-		onsemi_psy = power_supply_get_by_name("ln8000");
-		if (onsemi_psy)
-			pm_state.state = CP_STATE_DISCONNECT;
+		pm_state.bq2597x.vbus_pres = false;
+		cp_statemachine(0);
 		return;
 	}
+
+	cp_statemachine(0);
 
 	if (pm_state.usb_type == POWER_SUPPLY_TYPE_USB_HVDCP_3) {
 		unsigned long delay = HZ;
@@ -1089,7 +1096,15 @@ static int cp_qc30_parse_dt(struct cp_qc30_data *chip)
 
 	sys_config.cp_sec_enable = chip->cp_sec_enable;
 
-	return rc;
+	/* Enforce unlocked 33W+/7A floors even if vendor DTBO has stock caps */
+	sys_config.bat_volt_lp_lmt = max_t(int, sys_config.bat_volt_lp_lmt, BATT_MAX_CHG_VOLT);
+	sys_config.normal_bat_volt_lmt = sys_config.bat_volt_lp_lmt;
+	sys_config.ffc_bat_volt_lmt = max_t(int, sys_config.ffc_bat_volt_lmt, BATT_MAX_CHG_VOLT);
+	sys_config.bat_curr_lp_lmt = max_t(int, sys_config.bat_curr_lp_lmt, BATT_FAST_CHG_CURR);
+	sys_config.bus_volt_lp_lmt = max_t(int, sys_config.bus_volt_lp_lmt, BUS_OVP_THRESHOLD);
+	sys_config.bus_curr_lp_lmt = max_t(int, sys_config.bus_curr_lp_lmt, 3600);
+
+	return 0;
 }
 
 static int cp_qc30_probe(struct platform_device *pdev)
@@ -1128,7 +1143,11 @@ static int cp_qc30_probe(struct platform_device *pdev)
 
 static int cp_qc30_remove(struct platform_device *pdev)
 {
-	cancel_delayed_work(&pm_state.qc3_pm_work);
+	struct cp_qc30_data *chip = platform_get_drvdata(pdev);
+
+	if (chip)
+		power_supply_unreg_notifier(&chip->nb);
+	cancel_delayed_work_sync(&pm_state.qc3_pm_work);
 	return 0;
 }
 

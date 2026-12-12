@@ -356,12 +356,12 @@ static void *usbpd_ipc_log;
 #define ID_HDR_PRODUCT_VPD	6
 
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-#define PD_VBUS_MAX_VOLTAGE_LIMIT	9000000
+#define PD_VBUS_MAX_VOLTAGE_LIMIT	12000000
 #if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
-#define PD_MAX_CURRENT_LIMIT		4000000
+#define PD_MAX_CURRENT_LIMIT		4500000
 #endif
-#define MAX_FIXED_PDO_MA		2000
-#define MAX_NON_COMPLIANT_PPS_UA		2000000
+#define MAX_FIXED_PDO_MA		3000
+#define MAX_NON_COMPLIANT_PPS_UA		3000000
 #endif
 
 static bool check_vsafe0v = true;
@@ -879,26 +879,22 @@ static int pd_select_pdo(struct usbpd *pd, int pdo_pos, int uv, int ua)
 			PD_SRC_PDO_FIXED_VOLTAGE(pdo) * 50 * 1000;
 
 #ifdef CONFIG_MACH_XIAOMI_SM8150
-		/* pd request uv will less than pd vbus max 9V for fixed pdos */
+		/* pd request uv stays within safe 12V VBUS limit for fixed PDOs */
 		if (pd->requested_voltage > PD_VBUS_MAX_VOLTAGE_LIMIT)
 			return -ENOTSUPP;
 
-		/*
-		 * set maxium allowed current for fixed pdo to 2A if request
-		 * voltage is 9V, as we should limit charger to 18W for more safety
-		 * both for charger and our device(such as charge ic inductor)
-		 */
-		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT
-				&& curr >= MAX_FIXED_PDO_MA)
+		/* Cap 9V/12V fixed PDOs at MAX_FIXED_PDO_MA (3A -> 27W/36W) */
+		if (pd->requested_voltage >= 9000000
+				&& curr > MAX_FIXED_PDO_MA)
 			curr = MAX_FIXED_PDO_MA;
 #endif
 
 		pd->rdo = PD_RDO_FIXED(pdo_pos, 0, mismatch, 1, 1, curr / 10,
 				max_current / 10);
 	} else if (type == PD_SRC_PDO_TYPE_AUGMENTED) {
-		if ((uv / 100000) > PD_APDO_MAX_VOLT(pdo) ||
-			(uv / 100000) < PD_APDO_MIN_VOLT(pdo) ||
-			(ua / 50000) > PD_APDO_MAX_CURR(pdo) || (ua < 0)) {
+		if (uv > PD_APDO_MAX_VOLT(pdo) * 100000 ||
+			uv < PD_APDO_MIN_VOLT(pdo) * 100000 ||
+			ua > PD_APDO_MAX_CURR(pdo) * 50000 || (ua < 0)) {
 			usbpd_err(&pd->dev, "uv (%d) and ua (%d) out of range of APDO\n",
 					uv, ua);
 			return -EINVAL;
@@ -989,25 +985,21 @@ static int pd_select_pdo_for_bq(struct usbpd *pd, int pdo_pos, int uv, int ua)
 		pd->requested_voltage =
 			PD_SRC_PDO_FIXED_VOLTAGE(pdo) * 50 * 1000;
 
-		/* pd request uv will less than pd vbus max 9V for fixed pdos */
+		/* pd request uv stays within safe 12V VBUS limit for fixed PDOs */
 		if (pd->requested_voltage > PD_VBUS_MAX_VOLTAGE_LIMIT)
 			return -ENOTSUPP;
 
-		/*
-		 * set maxium allowed current for fixed pdo to 2A if request
-		 * voltage is 9V, as we should limit charger to 18W for more safety
-		 * both for charger and our device(such as charge ic inductor)
-		 */
-		if (pd->requested_voltage == PD_VBUS_MAX_VOLTAGE_LIMIT
-				&& curr >= MAX_FIXED_PDO_MA)
+		/* Cap 9V/12V fixed PDOs at MAX_FIXED_PDO_MA (3A -> 27W/36W) */
+		if (pd->requested_voltage >= 9000000
+				&& curr > MAX_FIXED_PDO_MA)
 			curr = MAX_FIXED_PDO_MA;
 
 		pd->rdo = PD_RDO_FIXED(pdo_pos, 0, mismatch, 1, 1, curr / 10,
 				max_current / 10);
 	} else if (type == PD_SRC_PDO_TYPE_AUGMENTED) {
-		if ((uv / 100000) > PD_APDO_MAX_VOLT(pdo) ||
-			(uv / 100000) < PD_APDO_MIN_VOLT(pdo) ||
-			(ua / 50000) > PD_APDO_MAX_CURR(pdo) || (ua < 0)) {
+		if (uv > PD_APDO_MAX_VOLT(pdo) * 100000 ||
+			uv < PD_APDO_MIN_VOLT(pdo) * 100000 ||
+			ua > PD_APDO_MAX_CURR(pdo) * 50000 || (ua < 0)) {
 			usbpd_err(&pd->dev, "uv (%d) and ua (%d) out of range of APDO\n",
 					uv, ua);
 			return -EINVAL;
@@ -5220,7 +5212,7 @@ EXPORT_SYMBOL(usbpd_fetch_pdo);
 
 int usbpd_select_pdo(struct usbpd *pd, int pdo, int uv, int ua)
 {
-	int ret;
+	int ret = -EBUSY;
 
 	mutex_lock(&pd->swap_lock);
 
@@ -5476,6 +5468,10 @@ struct usbpd *usbpd_create(struct device *parent)
 			int v = sink_caps[i * 2] / 50;
 			int c = sink_caps[i * 2 + 1] / 10;
 
+#ifdef CONFIG_MACH_XIAOMI_VAYU
+			if (sink_caps[i * 2] == 12000 && sink_caps[i * 2 + 1] < 3000)
+				c = 3000 / 10;
+#endif
 			pd->sink_caps[i] =
 				PD_SNK_PDO_FIXED(0, 0, 0, 0, 0, v, c);
 		}

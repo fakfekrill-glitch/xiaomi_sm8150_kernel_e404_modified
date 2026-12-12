@@ -1243,7 +1243,7 @@ static irqreturn_t ln8000_interrupt_handler(int irq, void *data)
     ret = ln8000_read_int_value(info, &int_reg);
     if (IS_ERR_VALUE((unsigned long)ret)) {
         ln_err("fail to read INT reg (ret=%d)\n", ret);
-        return IRQ_NONE;
+        return ret;
     }
     ln8000_read_reg(info, LN8000_REG_INT1_MSK, &int_msk);
     masked_int = int_reg & ~int_msk;
@@ -1345,7 +1345,7 @@ static int ln8000_irq_init(struct ln8000_info *info)
     ret = ln8000_read_int_value(info, &int_reg);
     if (IS_ERR_VALUE((unsigned long)ret)) {
         ln_err("fail to read INT reg (ret=%d)\n", ret);
-        return IRQ_NONE;
+        return ret;
     }
     ln_info("int1_msk=0x%x\n", mask);
 
@@ -1443,6 +1443,10 @@ static int ln8000_parse_dt(struct ln8000_info *info)
     LN8000_PARSE_PROP(ret, pdata, bus_ocp_th, (prop*1000/*uA*/), LN8000_BUS_OCP_DEFAULT);
     ret = of_property_read_u32(np, "ln8000_charger,bus-ocp-alarm-threshold", &prop);
     LN8000_PARSE_PROP(ret, pdata, bus_ocp_alarm_th, (prop*1000/*uA*/), 0);
+
+    pdata->bus_ovp_alarm_th = max_t(unsigned int, pdata->bus_ovp_alarm_th, 11500000);
+    pdata->bus_ocp_th = max_t(unsigned int, pdata->bus_ocp_th, 4250000);
+    pdata->bus_ocp_alarm_th = max_t(unsigned int, pdata->bus_ocp_alarm_th, 3900000);
     ret = of_property_read_u32(np, "ln8000_charger,ntc-alarm-cfg", &prop);
     LN8000_PARSE_PROP(ret, pdata, ntc_alarm_cfg, prop, LN8000_NTC_ALARM_CFG_DEFAULT);
 
@@ -1523,14 +1527,12 @@ static int ln8000_probe(struct i2c_client *client, const struct i2c_device_id *i
     }
     info->dev_role = ln8000_get_dev_role(client);
     if (IS_ERR_VALUE((unsigned long)info->dev_role)) {
-        kfree(info);
         return -EINVAL;
     }
 
     info->pdata = devm_kzalloc(&client->dev, sizeof(struct ln8000_platform_data), GFP_KERNEL);
     if (info->pdata == NULL) {
        ln_err("fail to alloc devm for ln8000_platform_data\n");
-       kfree(info);
        return -ENOMEM;
     }
     info->dev = &client->dev;
@@ -1555,6 +1557,8 @@ static int ln8000_probe(struct i2c_client *client, const struct i2c_device_id *i
 
     ln8000_init_device(info);
 
+    INIT_DELAYED_WORK(&info->vac_ov_work, vac_ov_control_work);
+
     ret = ln8000_psy_register(info);
     if (ret) {
        goto err_cleanup;
@@ -1576,7 +1580,6 @@ static int ln8000_probe(struct i2c_client *client, const struct i2c_device_id *i
             goto err_wakeup;
 		}
 		enable_irq_wake(client->irq);
-        INIT_DELAYED_WORK(&info->vac_ov_work, vac_ov_control_work);
 	} else {
         ln_info("don't support isr(irq=%d)\n", info->client->irq);
     }
@@ -1593,24 +1596,16 @@ static int ln8000_probe(struct i2c_client *client, const struct i2c_device_id *i
     return 0;
 
 err_wakeup:
-    if (LN8000_IS_PRIMARY(info) && client->irq) {
-       free_irq(client->irq, info);
-       if (info->pdata->irq_gpio) {
-           gpiod_put(info->pdata->irq_gpio);
-       }
-    }
+    cancel_delayed_work_sync(&info->vac_ov_work);
 err_psy:
-    power_supply_unregister(info->psy_chg);
-
 err_cleanup:
+    if (!IS_ERR_OR_NULL(info->pdata->irq_gpio))
+        gpiod_put(info->pdata->irq_gpio);
     i2c_set_clientdata(client, NULL);
     mutex_destroy(&info->data_lock);
     mutex_destroy(&info->i2c_lock);
     mutex_destroy(&info->irq_lock);
 err_devmem:
-    kfree(info->pdata);
-    kfree(info);
-
     return ret;
 }
 
@@ -1619,25 +1614,18 @@ static int ln8000_remove(struct i2c_client *client)
     struct ln8000_info *info = i2c_get_clientdata(client);
 
     ln8000_change_opmode(info, LN8000_OPMODE_STANDBY);
+    cancel_delayed_work_sync(&info->vac_ov_work);
 
     debugfs_remove_recursive(info->debug_root);
 
-    if (LN8000_IS_PRIMARY(info) && client->irq) {
-       free_irq(client->irq, info);
-       if (info->pdata->irq_gpio) {
-           gpiod_put(info->pdata->irq_gpio);
-       }
-    }
+    if (!IS_ERR_OR_NULL(info->pdata->irq_gpio))
+        gpiod_put(info->pdata->irq_gpio);
 
-    power_supply_unregister(info->psy_chg);
     i2c_set_clientdata(info->client, NULL);
 
     mutex_destroy(&info->data_lock);
     mutex_destroy(&info->i2c_lock);
     mutex_destroy(&info->irq_lock);
-
-    kfree(info->pdata);
-    kfree(info);
 
     return 0;
 }

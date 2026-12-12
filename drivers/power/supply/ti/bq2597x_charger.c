@@ -142,7 +142,7 @@ static int bq2597x_mode_data[] = {
 #define IBAT_REG_STATUS_SHIFT			1
 
 #define VBAT_REG_STATUS_MASK		(1 << VBAT_REG_STATUS_SHIFT)
-#define IBAT_REG_STATUS_MASK		(1 << VBAT_REG_STATUS_SHIFT)
+#define IBAT_REG_STATUS_MASK		(1 << IBAT_REG_STATUS_SHIFT)
 
 #define bq_err(fmt, ...)								\
 do {											\
@@ -180,12 +180,12 @@ enum hvdcp3_type {
 	HVDCP3_CLASSB_27W,
 };
 
-#define BUS_OVP_FOR_QC			12000
-#define BUS_OVP_ALARM_FOR_QC			11000
-#define BUS_OCP_FOR_QC_CLASS_A			3250
-#define BUS_OCP_ALARM_FOR_QC_CLASS_A			2000
-#define BUS_OCP_FOR_QC_CLASS_B			3750
-#define BUS_OCP_ALARM_FOR_QC_CLASS_B			3500
+#define BUS_OVP_FOR_QC			12250
+#define BUS_OVP_ALARM_FOR_QC			11500
+#define BUS_OCP_FOR_QC_CLASS_A			3500
+#define BUS_OCP_ALARM_FOR_QC_CLASS_A			3200
+#define BUS_OCP_FOR_QC_CLASS_B			4250
+#define BUS_OCP_ALARM_FOR_QC_CLASS_B			3900
 
 /*end*/
 
@@ -988,7 +988,7 @@ static int bq2597x_enable_adc(struct bq2597x *bq, bool enable)
 	val <<= BQ2597X_ADC_EN_SHIFT;
 
 	ret = bq2597x_update_bits(bq, BQ2597X_REG_14,
-				BQ2597X_ADC_EN_MASK, val);
+				BQ2597X_ADC_RATE_MASK, val);
 	return ret;
 }
 EXPORT_SYMBOL_GPL(bq2597x_enable_adc);
@@ -1024,7 +1024,7 @@ static int bq2597x_set_adc_scanrate(struct bq2597x *bq, bool oneshot)
 	val <<= BQ2597X_ADC_RATE_SHIFT;
 
 	ret = bq2597x_update_bits(bq, BQ2597X_REG_14,
-				BQ2597X_ADC_EN_MASK, val);
+				BQ2597X_ADC_RATE_MASK, val);
 	return ret;
 }
 EXPORT_SYMBOL_GPL(bq2597x_set_adc_scanrate);
@@ -1470,6 +1470,11 @@ static int bq2597x_parse_dt(struct bq2597x *bq, struct device *dev)
 		bq_err("failed to read bus-ocp-alarm-threshold\n");
 		return ret;
 	}
+	/* Raise Charge Pump OVP/OCP headroom even when booted with stock DTBO */
+	bq->cfg->bus_ovp_th = max(bq->cfg->bus_ovp_th, 12250);
+	bq->cfg->bus_ovp_alm_th = max(bq->cfg->bus_ovp_alm_th, 11500);
+	bq->cfg->bus_ocp_th = max(bq->cfg->bus_ocp_th, 4250);
+	bq->cfg->bus_ocp_alm_th = max(bq->cfg->bus_ocp_alm_th, 3900);
 	/*ret = of_property_read_u32(np, "ti,bq2597x,bat-ucp-alarm-threshold",
 			&bq->cfg->bat_ucp_alm_th);
 	if (ret) {
@@ -2340,7 +2345,6 @@ static int bq2597x_charger_probe(struct i2c_client *client,
 	return 0;
 
 err_1:
-	power_supply_unregister(bq->fc2_psy);
 	return ret;
 }
 
@@ -2404,8 +2408,6 @@ static int bq2597x_charger_remove(struct i2c_client *client)
 	struct bq2597x *bq = i2c_get_clientdata(client);
 
 	bq2597x_enable_adc(bq, false);
-
-	power_supply_unregister(bq->fc2_psy);
 
 	mutex_destroy(&bq->charging_disable_lock);
 	mutex_destroy(&bq->data_lock);

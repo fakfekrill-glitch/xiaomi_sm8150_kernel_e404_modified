@@ -150,7 +150,7 @@ struct usbpd_vdm_data {
 
 #if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
 #define USBPD_WEAK_PPS_POWER		18000000
-#define USBPD_WAKK_PPS_CURR_LIMIT	1500000
+#define USBPD_WAKK_PPS_CURR_LIMIT	2000000
 
 struct usbpd_pdo {
 	bool pps;

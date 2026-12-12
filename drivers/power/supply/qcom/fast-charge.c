@@ -17,8 +17,8 @@
 #define THERMAL_DAEMON_VOTER		"THERMAL_DAEMON_VOTER"
 #define RESTRICT_CHG_VOTER		"RESTRICT_CHG_VOTER"
 
-#define FAST_CHARGE_ICL_UA		3000000
-#define FAST_CHARGE_FCC_UA		6000000
+#define FAST_CHARGE_ICL_UA		3500000
+#define FAST_CHARGE_FCC_UA		7000000
 
 static struct kobject *fast_charge_kobj;
 int force_fast_charge = 1;
@@ -57,7 +57,7 @@ void fast_charge_apply(bool enable)
 			vote(usb_icl_votable, THERMAL_DAEMON_VOTER, false, 0);
 		}
 
-		pr_info("fast_charge: enabled — FCC overridden to 6A, input negotiation preserved\n");
+		pr_info("fast_charge: enabled — FCC overridden to 7A, input negotiation preserved\n");
 	} else {
 		if (fcc_votable) {
 			vote_override(fcc_votable, FAST_CHARGE_VOTER, false, 0);
