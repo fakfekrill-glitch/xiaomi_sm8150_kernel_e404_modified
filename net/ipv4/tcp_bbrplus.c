@@ -377,12 +377,13 @@ static void bbr_set_pacing_rate(struct sock *sk, u32 bw, int gain)
         sk->sk_pacing_rate = rate;
 }
 
-/* Return count of segments we want in the skbs we send, or 0 for default. */
-static u32 bbr_tso_segs_goal(struct sock *sk)
+/* Return count of segments we want in the skbs we send. */
+static u32 bbr_tso_segs(struct sock *sk, unsigned int mss_now)
 {
     struct bbr *bbr = inet_csk_ca(sk);
 
-    return bbr->tso_segs_goal;
+    return bbr->tso_segs_goal ? :
+           tcp_tso_autosize(sk, mss_now, sysctl_tcp_min_tso_segs);
 }
 
 static void bbr_set_tso_segs_goal(struct sock *sk)
@@ -471,9 +472,10 @@ static u32 bbr_bdp(struct sock *sk, u32 bw, int gain)
 
 static u32 bbr_quantization_budget(struct sock *sk, u32 cwnd, int gain)
 {
+    struct bbr *bbr = inet_csk_ca(sk);
 
     /* Allow enough full-sized skbs in flight to utilize end systems. */
-    cwnd += 3 * bbr_tso_segs_goal(sk);
+    cwnd += 3 * bbr->tso_segs_goal;
 
     return cwnd;
 }
@@ -1160,7 +1162,7 @@ static struct tcp_congestion_ops tcp_bbr_cong_ops __read_mostly = {
     .undo_cwnd  = bbr_undo_cwnd,
     .cwnd_event = bbr_cwnd_event,
     .ssthresh   = bbr_ssthresh,
-    .tso_segs_goal  = bbr_tso_segs_goal,
+    .tso_segs   = bbr_tso_segs,
     .get_info   = bbr_get_info,
     .set_state  = bbr_set_state,
 };

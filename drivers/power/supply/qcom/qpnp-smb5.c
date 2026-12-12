@@ -477,7 +477,7 @@ static int smb5_charge_step_charge_init(struct smb_charger *chg,
 #define MICRO_P1A				100000
 #define MICRO_1PA				1000000
 #define MICRO_3PA				3000000
-#define MICRO_1P8A_FOR_DCP		2400000
+#define MICRO_1P8A_FOR_DCP		3000000
 #define MICRO_4PA				4000000
 #define OTG_DEFAULT_DEGLITCH_TIME_MS		50
 #define DEFAULT_WD_BARK_TIME			64
@@ -574,12 +574,20 @@ static int smb5_parse_dt(struct smb5 *chip)
 	if (rc < 0)
 		chip->dt.batt_profile_fcc_ua = -EINVAL;
 
+#ifdef CONFIG_MACH_XIAOMI_VAYU
+	if (chip->dt.batt_profile_fcc_ua > 0 &&
+	    chip->dt.batt_profile_fcc_ua < 7000000)
+		chip->dt.batt_profile_fcc_ua = 7000000;
+#endif
 	chg->batt_profile_fcc_ua = chip->dt.batt_profile_fcc_ua;
 
 	rc = of_property_read_u32(node,
 			"mi,fcc-batt-unverify-ua", &chip->dt.batt_unverify_fcc_ua);
 	if (rc < 0)
 		chip->dt.batt_unverify_fcc_ua = -EINVAL;
+#ifdef CONFIG_MACH_XIAOMI_VAYU
+	chip->dt.batt_unverify_fcc_ua = 7000000;
+#endif
 
 	rc = of_property_read_u32(node,
 				"qcom,fv-max-uv", &chip->dt.batt_profile_fv_uv);
@@ -590,6 +598,10 @@ static int smb5_parse_dt(struct smb5 *chip)
 				"qcom,usb-icl-ua", &chip->dt.usb_icl_ua);
 	if (rc < 0)
 		chip->dt.usb_icl_ua = -EINVAL;
+#ifdef CONFIG_MACH_XIAOMI_VAYU
+	if (chip->dt.usb_icl_ua > 0 && chip->dt.usb_icl_ua < 3500000)
+		chip->dt.usb_icl_ua = 3500000;
+#endif
 
 	rc = of_property_read_u32(node,
 				"qcom,otg-cl-ua", &chg->otg_cl_ua);
@@ -782,6 +794,38 @@ static int smb5_parse_dt(struct smb5 *chip)
 			return rc;
 		}
 	}
+#ifdef CONFIG_MACH_XIAOMI_VAYU
+	if (chg->thermal_levels > 0) {
+		static const int cp_floor[] = {
+			7000000, 6800000, 6600000, 6400000, 6200000, 6000000
+		};
+		int *cp_tables[] = {
+			chg->thermal_fcc_qc3_cp,
+			chg->thermal_fcc_qc3_classb_cp,
+			chg->thermal_fcc_pps_cp,
+			chg->thermal_mitigation_pd_base,
+		};
+		int t, lvl, n = min_t(int, chg->thermal_levels,
+				      ARRAY_SIZE(cp_floor));
+
+		for (t = 0; t < ARRAY_SIZE(cp_tables); t++) {
+			if (!cp_tables[t])
+				continue;
+			for (lvl = 0; lvl < n; lvl++)
+				cp_tables[t][lvl] = max(cp_tables[t][lvl],
+							cp_floor[lvl]);
+		}
+		if (chg->thermal_mitigation_dcp &&
+		    chg->thermal_mitigation_dcp[0] < 3200000)
+			chg->thermal_mitigation_dcp[0] = 3200000;
+		if (chg->thermal_mitigation_qc2 &&
+		    chg->thermal_mitigation_qc2[0] < 2800000)
+			chg->thermal_mitigation_qc2[0] = 2800000;
+		if (chg->thermal_mitigation_icl &&
+		    chg->thermal_mitigation_icl[0] < 3500000)
+			chg->thermal_mitigation_icl[0] = 3500000;
+	}
+#endif
 #else
 	if (of_find_property(node, "qcom,thermal-mitigation", &byte_len)) {
 		chg->thermal_mitigation = devm_kzalloc(chg->dev, byte_len,

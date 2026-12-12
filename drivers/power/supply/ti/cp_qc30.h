@@ -64,7 +64,7 @@ typedef enum  {
 #define IBAT_REG_STATUS_SHIFT			1
 
 #define VBAT_REG_STATUS_MASK		(1 << VBAT_REG_STATUS_SHIFT)
-#define IBAT_REG_STATUS_MASK		(1 << VBAT_REG_STATUS_SHIFT)
+#define IBAT_REG_STATUS_MASK		(1 << IBAT_REG_STATUS_SHIFT)
 
 enum hvdcp3_type {
 	HVDCP3_NONE = 0,
@@ -72,14 +72,14 @@ enum hvdcp3_type {
 	HVDCP3_CLASSB_27W,
 };
 
-#define HVDCP3_CLASS_B_BAT_CURRENT_MA			6000
-#define HVDCP3_CLASS_B_BUS_CURRENT_MA			3000
-#define HVDCP3_CLASS_A_BAT_CURRENT_MA			3600
-#define HVDCP3_CLASS_A_BUS_CURRENT_MA			2100
-#define MAX_THERMAL_LEVEL			13
+#define HVDCP3_CLASS_B_BAT_CURRENT_MA			7000
+#define HVDCP3_CLASS_B_BUS_CURRENT_MA			3600
+#define HVDCP3_CLASS_A_BAT_CURRENT_MA			5400
+#define HVDCP3_CLASS_A_BUS_CURRENT_MA			2800
+#define MAX_THERMAL_LEVEL			15
 /* jeita related */
-#define JEITA_WARM_THR			450
-#define JEITA_COOL_NOT_ALLOW_CP_THR			100
+#define JEITA_WARM_THR			480
+#define JEITA_COOL_NOT_ALLOW_CP_THR			50
 /*
  * add hysteresis for warm threshold to avoid flash
  * charge and normal charge switch frequently at
@@ -212,6 +212,7 @@ typedef struct {
 
 struct sys_config {
 	uint16_t bat_volt_lp_lmt; /*bat volt loop limit*/
+	uint16_t normal_bat_volt_lmt;
 	uint16_t ffc_bat_volt_lmt;
 	uint16_t bat_curr_lp_lmt;
 	uint16_t bus_volt_lp_lmt;

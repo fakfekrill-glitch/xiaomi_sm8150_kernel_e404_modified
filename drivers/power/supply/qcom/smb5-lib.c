@@ -960,15 +960,15 @@ int smblib_set_fastcharge_mode(struct smb_charger *chg, bool enable)
 		enable = false;
 #endif
 
-	/*if soc > 95 do not set fastcharge flag*/
+	/*if soc > 98 do not set fastcharge flag*/
 	rc = power_supply_get_property(chg->bms_psy,
 				POWER_SUPPLY_PROP_CAPACITY, &pval);
 	if (rc < 0) {
 		smblib_err(chg, "Couldn't get bms capacity:%d\n", rc);
 		return rc;
 	}
-	if (enable && pval.intval >= 95) {
-		smblib_dbg(chg, PR_MISC, "soc:%d is more than 95"
+	if (enable && pval.intval >= 98) {
+		smblib_dbg(chg, PR_MISC, "soc:%d is more than 98"
 				"do not setfastcharge mode\n", pval.intval);
 		enable = false;
 	}
@@ -1015,8 +1015,7 @@ int smblib_set_fastcharge_mode(struct smb_charger *chg, bool enable)
 set_term:
 	smb5_config_iterm(chg, termi, 50);
 
-	rc = vote(chg->fcc_votable, PD_VERIFED_VOTER,
-			!enable, PD_UNVERIFED_CURRENT);
+	rc = vote(chg->fcc_votable, PD_VERIFED_VOTER, false, 0);
 
 	rc = vote(chg->fv_votable, PD_VERIFED_VOTER,
 			!enable, PD_UNVERIFED_VOLTAGE);
@@ -3443,7 +3442,8 @@ static int smblib_therm_charging(struct smb_charger *chg)
 		chg->system_temp_level = 0;
 #endif
 
-	if (chg->system_temp_level >= MAX_TEMP_LEVEL)
+	if (chg->system_temp_level >= MAX_TEMP_LEVEL ||
+	    chg->system_temp_level >= chg->thermal_levels)
 		return 0;
 
 	switch (chg->real_charger_type) {
@@ -3635,7 +3635,7 @@ int smblib_set_prop_system_temp_level(struct smb_charger *chg,
 	if (chg->thermal_levels <= 0)
 		return -EINVAL;
 
-	if (val->intval > chg->thermal_levels)
+	if (val->intval >= chg->thermal_levels)
 		return -EINVAL;
 
 	if (force_fast_charge) {
@@ -3919,7 +3919,7 @@ int smblib_dp_dm(struct smb_charger *chg, int val)
 		 * maxium icl to 1.9A, as VBUS will raise to about 9V to 9.8V,
 		 * so we set icl to 1.9A when vbus raise above 7.4V
 		 */
-		if (chg->is_qc_class_a && chg->sec_cp_present) {
+		if (chg->is_qc_class_a && chg->use_bq_pump && is_bq25970_available(chg)) {
 			if (chg->pulse_cnt >= HIGH_NUM_PULSE_THR
 					 && !chg->high_vbus_detected) {
 				vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, true,
@@ -3938,7 +3938,8 @@ int smblib_dp_dm(struct smb_charger *chg, int val)
 		 * if use class_a qc, and slave ic is charge pump, should restore
 		 * icl to 2.4A when charge pump is not working for class_a qc
 		 */
-		if (chg->is_qc_class_a && chg->sec_cp_present) {
+		if (chg->is_qc_class_a && (chg->sec_cp_present ||
+				(chg->use_bq_pump && is_bq25970_available(chg)))) {
 			if (chg->pulse_cnt < HIGH_NUM_PULSE_THR
 					 && chg->high_vbus_detected) {
 				vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, false,
@@ -4106,7 +4107,7 @@ int smblib_dp_dm_bq(struct smb_charger *chg, int val)
 		 * maxium icl to 1.9A, as VBUS will raise to about 9V to 9.8V,
 		 * so we set icl to 1.9A when vbus raise above 7.4V
 		 */
-		if (chg->is_qc_class_a && chg->sec_cp_present) {
+		if (chg->is_qc_class_a && chg->use_bq_pump && is_bq25970_available(chg)) {
 			if (chg->pulse_cnt >= HIGH_NUM_PULSE_THR
 					 && !chg->high_vbus_detected) {
 				vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, true,
@@ -5753,7 +5754,7 @@ int smblib_set_prop_pd_current_max(struct smb_charger *chg,
 	return rc;
 }
 
-#define FLOAT_CHARGER_UA		2000000
+#define FLOAT_CHARGER_UA		2500000
 #define SUSPEND_CURRENT_UA		2000
 static int smblib_handle_usb_current(struct smb_charger *chg,
 					int usb_current)
@@ -6155,9 +6156,11 @@ int smblib_set_prop_pd_active(struct smb_charger *chg,
 	if (!chg->pd && chg->use_bq_pump && is_bq25970_available(chg)) {
 		chg->pd = devm_usbpd_get_by_phandle(chg->dev,
 				"qcom,usbpd-phandle");
-		if (IS_ERR_OR_NULL(chg->pd))
+		if (IS_ERR_OR_NULL(chg->pd)) {
 			pr_err("Failed to get pd handle %ld\n",
 					PTR_ERR(chg->pd));
+			chg->pd = NULL;
+		}
 	}
 
 	update_sw_icl_max(chg, apsd->pst);
@@ -7509,6 +7512,10 @@ static void smblib_raise_qc3_vbus_work(struct work_struct *work)
 		if (chg->is_qc_class_a) {
 			vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true,
 					HVDCP_CLASS_A_MAX_UA);
+			if (chg->support_ffc) {
+				if (!smblib_get_fastcharge_mode(chg))
+					smblib_set_fastcharge_mode(chg, true);
+			}
 		} else {
 			vote(chg->usb_icl_votable, SW_ICL_MAX_VOTER, true,
 				HVDCP_CLASS_B_CURRENT_UA);
@@ -7557,7 +7564,7 @@ int smblib_get_quick_charge_type(struct smb_charger *chg)
 	union power_supply_propval pval = {0, };
 
 	if (!chg) {
-		dev_err(chg->dev, "get quick charge type faied\n");
+		pr_err("get quick charge type failed: chg is NULL\n");
 		return -EINVAL;
 	}
 
@@ -8211,7 +8218,7 @@ static void typec_src_removal(struct smb_charger *chg)
 	vote(chg->awake_votable, CHG_AWAKE_VOTER, false, 0);
 	vote(chg->fcc_votable, CLASSA_QC_FCC_VOTER, false, 0);
 	vote(chg->fcc_votable, PD_REMOVE_COMP_VOTER, false, 0);
-	vote(chg->fcc_votable, PD_VERIFED_VOTER, true, PD_UNVERIFED_CURRENT);
+	vote(chg->fcc_votable, PD_VERIFED_VOTER, false, 0);
 	vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, false, 0);
 	vote(chg->usb_icl_votable, QC2_UNSUPPORTED_VOTER, false, 0);
 	if (chg->use_bq_pump && is_bq25970_available(chg)) {

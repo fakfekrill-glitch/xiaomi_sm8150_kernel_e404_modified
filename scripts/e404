@@ -10,6 +10,45 @@ R=$(printf '\033[1;31m')
 W=$(printf '\033[1;37m')
 N=$(printf '\033[0m')
 
+E404_ROOT_MISSING=0
+if [ "$(id -u 2>/dev/null || echo 1)" -ne 0 ] && [ "${E404_NO_SU:-0}" != "1" ]; then
+    case "$1" in
+        -h|--help|help) ;;
+        *)
+            E404_SU=""
+            for _su in "$(command -v su 2>/dev/null)" /debug_ramdisk/su /sbin/su /system/bin/su /system/xbin/su /data/adb/ksu/bin/su /data/adb/ap/bin/su /su/bin/su; do
+                if [ -n "$_su" ] && [ -x "$_su" ]; then
+                    E404_SU="$_su"
+                    break
+                fi
+            done
+            if [ -n "$E404_SU" ] && [ "$("$E404_SU" -c 'id -u' 2>/dev/null)" = "0" ]; then
+                E404_SELF="$0"
+                case "$E404_SELF" in
+                    */*) ;;
+                    *) E404_SELF=$(command -v "$0" 2>/dev/null || echo "$0") ;;
+                esac
+                if [ ! -r "$E404_SELF" ]; then
+                    for _p in /data/adb/modules/e404_cli/system/bin/e404 /data/adb/ksu/bin/e404 /system/bin/e404 /data/data/com.termux/files/usr/bin/e404; do
+                        if [ -r "$_p" ]; then
+                            E404_SELF="$_p"
+                            break
+                        fi
+                    done
+                fi
+                _args=""
+                for _a in "$@"; do
+                    _esc=$(printf '%s' "$_a" | sed "s/'/'\\\\''/g")
+                    _args="${_args} '${_esc}'"
+                done
+                _esc_self=$(printf '%s' "$E404_SELF" | sed "s/'/'\\\\''/g")
+                exec "$E404_SU" -c "E404_NO_SU=1 PATH=\"/sbin:/system/bin:/system/xbin:/data/adb/ksu/bin:/data/data/com.termux/files/usr/bin:\$PATH\" exec /system/bin/sh '${_esc_self}'${_args}"
+            fi
+            E404_ROOT_MISSING=1
+            ;;
+    esac
+fi
+
 read_val() {
     [ -r "$1" ] && cat "$1" 2>/dev/null
 }
@@ -41,19 +80,70 @@ parse_bool() {
     esac
 }
 
+make_bar() {
+    mb_used="$1"
+    mb_tot="$2"
+    mb_w=16
+    if [ -z "$mb_tot" ] || [ "$mb_tot" -le 0 ] 2>/dev/null; then
+        printf '[----------------]'
+        return
+    fi
+    mb_fill=$(((mb_used * mb_w) / mb_tot))
+    [ "$mb_fill" -lt 0 ] && mb_fill=0
+    [ "$mb_fill" -gt "$mb_w" ] && mb_fill="$mb_w"
+    mb_out="["
+    mb_i=0
+    while [ "$mb_i" -lt "$mb_w" ]; do
+        if [ "$mb_i" -lt "$mb_fill" ]; then
+            mb_out="${mb_out}#"
+        else
+            mb_out="${mb_out}."
+        fi
+        mb_i=$((mb_i + 1))
+    done
+    printf '%s]' "$mb_out"
+}
+
+get_uptime() {
+    if [ -r /proc/uptime ]; then
+        read -r up_raw _ < /proc/uptime
+        up_sec=${up_raw%%.*}
+        case "$up_sec" in
+            ''|*[!0-9]*) echo "N/A"; return ;;
+        esac
+        up_d=$((up_sec / 86400))
+        up_h=$(((up_sec % 86400) / 3600))
+        up_m=$(((up_sec % 3600) / 60))
+        if [ "$up_d" -gt 0 ]; then
+            echo "${up_d}d ${up_h}h ${up_m}m"
+        elif [ "$up_h" -gt 0 ]; then
+            echo "${up_h}h ${up_m}m"
+        else
+            echo "${up_m}m"
+        fi
+    else
+        echo "N/A"
+    fi
+}
+
 show_usage() {
     printf '%s\n' \
-        "${C}E404 Kernel CLI Fetch${N} (by Dalu Raziq Hidayatullah)" \
-        "Usage:" \
-        "  e404                 Show full kernel and hardware summary" \
-        "  e404 -w              Live 1s monitor (wattage, temps, clocks)" \
-        "  e404 ram [-w]        Show detailed RAM, Swap, ION, & ZRAM stats" \
-        "  e404 profile [mode]  Show or set profile (battery|balanced|performance)" \
-        "  e404 fc [0|1]        Show or toggle Force 6A Fast Charge" \
-        "  e404 fas [0|1]       Show or toggle Frame Aware Scaling (FAS)" \
-        "  e404 game [0|1]      Show or toggle Novatek gaming touch profile" \
-        "  e404 check           Show kernel stealth, PSI, I/O, GPU & ZRAM checks" \
-        "  e404 -h              Show this help"
+        "" \
+        "${C} ╔══════════════════════════════════════════════════╗${N}" \
+        "${C} ║${N}  ${W}E404 KERNEL CLI FETCH (R6)${N}                      ${C}║${N}" \
+        "${C} ║${N}  Maintainer : ${G}Dalu Raziq Hidayatullah${N}            ${C}║${N}" \
+        "${C} ╚══════════════════════════════════════════════════╝${N}" \
+        " ${W}Usage:${N}" \
+        "   e404                 Show full kernel and hardware summary" \
+        "   e404 -w              Live 1s monitor (clocks, temps, wattage)" \
+        "   e404 ram [-w]        Show RAM, Swap, ION, and ZRAM details" \
+        "   e404 profile [mode]  Show or set profile (battery|balanced|performance)" \
+        "   e404 fc [0|1]        Show or toggle Force 7A Fast Charge" \
+        "   e404 fas [0|1]       Show or toggle Frame Aware Scaling (FAS)" \
+        "   e404 game [0|1]      Show or toggle Novatek gaming touch mode" \
+        "   e404 check           Show SELinux, PSI, MGLRU, UFS, GPU, ZRAM checks" \
+        "   e404 -h              Show this help" \
+        ""
 }
 
 bytes_to_mb() {
@@ -66,8 +156,14 @@ bytes_to_mb() {
 }
 
 extract_comp_algo() {
-    algos=$(read_val /sys/block/zram0/comp_algorithm)
-    [ -z "$algos" ] && { echo "N/A"; return; }
+    src_node="${1:-/sys/block/zram0/comp_algorithm}"
+    algos=$(read_val "$src_node")
+    [ -z "$algos" ] && {
+        if [ -z "$1" ]; then
+            echo "N/A"
+        fi
+        return
+    }
     for tok in $algos; do
         case "$tok" in
             \[*\])
@@ -86,9 +182,9 @@ handle_fc() {
     if [ -z "$1" ]; then
         cur=$(read_val "$node")
         case "$cur" in
-            1) printf 'Force 6A Fast Charge: On (1)\n' ;;
-            0) printf 'Force 6A Fast Charge: Off (0)\n' ;;
-            *) printf 'Force 6A Fast Charge: N/A\n' ;;
+            1) printf 'Force 7A Fast Charge: On (1)\n' ;;
+            0) printf 'Force 7A Fast Charge: Off (0)\n' ;;
+            *) printf 'Force 7A Fast Charge: N/A\n' ;;
         esac
         return 0
     fi
@@ -97,7 +193,7 @@ handle_fc() {
         return 1
     }
     write_node "$node" "$b" "Force Fast Charge" || return 1
-    [ "$b" = "1" ] && printf 'Force 6A Fast Charge: On (1)\n' || printf 'Force 6A Fast Charge: Off (0)\n'
+    [ "$b" = "1" ] && printf 'Force 7A Fast Charge: On (1)\n' || printf 'Force 7A Fast Charge: Off (0)\n'
 }
 
 handle_fas() {
@@ -212,6 +308,7 @@ render_fetch() {
     GPU_BUSY=$(echo "$GPU_BUSY" | tr -d ' %')
     [ -n "$GPU_BUSY" ] && GPU_STR="Adreno 640 @ ${GPU_MHZ} MHz (${GPU_BUSY}%)" || GPU_STR="Adreno 640 @ ${GPU_MHZ} MHz"
 
+    MEM_BAR="[----------------]"
     RAM_STR="N/A"
     if [ -r /proc/meminfo ]; then
         MEM_TOT=0
@@ -231,23 +328,27 @@ render_fetch() {
             TOT_MB=$((MEM_TOT / 1024))
             if [ "$TOT_MB" -gt 0 ]; then
                 RAM_PCT10=$(((USED_MB * 1000) / TOT_MB))
-                RAM_STR="${USED_MB} / ${TOT_MB} MB ($((RAM_PCT10 / 10)).$((RAM_PCT10 % 10))%)"
+                MEM_BAR=$(make_bar "$USED_MB" "$TOT_MB")
+                RAM_STR="${USED_MB} / ${TOT_MB} MB ($((RAM_PCT10 / 10)).$((RAM_PCT10 % 10))%) ${MEM_BAR}"
             fi
         fi
     fi
 
+    Z_ALGO=$(extract_comp_algo)
     ZRAM_STR="N/A"
     if [ -r /sys/block/zram0/mm_stat ]; then
         read -r z_orig z_compr _ < /sys/block/zram0/mm_stat
         if [ -n "$z_orig" ] && [ -n "$z_compr" ]; then
             z_orig_mb=$(bytes_to_mb "$z_orig")
             z_compr_mb=$(bytes_to_mb "$z_compr")
-            ZRAM_STR="${z_orig_mb} MB used (${z_compr_mb} MB compr)"
+            ZRAM_STR="${z_orig_mb} MB used (${z_compr_mb} MB compr | ${Z_ALGO})"
         fi
     fi
 
     IP_ADDR=$(ip -4 addr show wlan0 2>/dev/null | extract_ip)
     [ -z "$IP_ADDR" ] && IP_ADDR=$(ip -4 addr show 2>/dev/null | extract_ip)
+    [ -z "$IP_ADDR" ] && IP_ADDR=$(getprop dhcp.wlan0.ipaddress 2>/dev/null)
+    [ -z "$IP_ADDR" ] && IP_ADDR=$(getprop vendor.wifi.ip 2>/dev/null)
     [ -z "$IP_ADDR" ] && IP_ADDR="Disconnected"
 
     MAC_ADDR=$(read_val /sys/class/net/wlan0/address)
@@ -298,6 +399,9 @@ render_fetch() {
     fi
 
     [ -n "$BAT_CURR_RAW" ] && BAT_CURR=$((BAT_CURR_RAW / 1000)) || BAT_CURR="?"
+    USB_VOLT_RAW=$(read_val /sys/class/power_supply/usb/voltage_now)
+    USB_CURR_RAW=$(read_val /sys/class/power_supply/usb/input_current_now)
+    [ -z "$USB_CURR_RAW" ] && USB_CURR_RAW=$(read_val /sys/class/power_supply/usb/current_now)
 
     BAT_LIFE=""
     if [ -n "$BAT_FULL" ] && [ -n "$BAT_DESIGN" ] && [ "$BAT_DESIGN" -gt 0 ] 2>/dev/null; then
@@ -305,20 +409,26 @@ render_fetch() {
         BD_MAH=$((BAT_DESIGN / 1000))
         if [ "$BD_MAH" -gt 0 ]; then
             BAT_PCT=$(((BF_MAH * 100) / BD_MAH))
-            BAT_LIFE=" | Cap: ${BF_MAH}/${BD_MAH} mAh (${BAT_PCT}%)"
+            BAT_LIFE="${BF_MAH} / ${BD_MAH} mAh (${BAT_PCT}%)"
         fi
     fi
 
     FORCE_FC=$(read_val /sys/kernel/fast_charge/force_fast_charge)
     case "$FORCE_FC" in
-        1) FC_STR="6A" ;;
+        1) FC_STR="7A" ;;
         0) FC_STR="Stock" ;;
         *) FC_STR="N/A" ;;
     esac
 
     FAS_EN=$(read_val /sys/kernel/e404/fas)
+    FAS_PROF_NUM=$(read_val /sys/module/fas/parameters/fas_profile)
+    case "$FAS_PROF_NUM" in
+        0) FAS_PROF_NAME="Battery" ;;
+        2) FAS_PROF_NAME="Gaming" ;;
+        *) FAS_PROF_NAME="Balanced" ;;
+    esac
     case "$FAS_EN" in
-        1) FAS_STR="On" ;;
+        1) FAS_STR="On (${FAS_PROF_NAME})" ;;
         0) FAS_STR="Off" ;;
         *) FAS_STR="N/A" ;;
     esac
@@ -355,6 +465,17 @@ render_fetch() {
         fi
     fi
 
+    USB_PWR=""
+    if [ -n "$USB_VOLT_RAW" ] && [ -n "$USB_CURR_RAW" ]; then
+        USB_VOLT_MV=$((USB_VOLT_RAW / 1000))
+        USB_CURR_MA=$((USB_CURR_RAW / 1000))
+        USB_CURR_ABS=${USB_CURR_MA#-}
+        if [ "$USB_VOLT_MV" -gt 0 ] 2>/dev/null && [ "$USB_CURR_ABS" -gt 0 ] 2>/dev/null; then
+            USB_MW=$(((USB_VOLT_MV * USB_CURR_ABS) / 1000))
+            USB_PWR="$((USB_MW / 1000)).$(((USB_MW % 1000) / 100))W"
+        fi
+    fi
+
     if [ "$USB_ONLINE" = "1" ] || [ "$BAT_STATUS" = "Charging" ]; then
         ICL_STR=""
         if [ -n "$USB_ICL" ] && [ "$USB_ICL" -gt 0 ] 2>/dev/null; then
@@ -363,45 +484,62 @@ render_fetch() {
         TYPE_STR=""
         [ -n "$USB_TYPE" ] && [ "$USB_TYPE" != "Unknown" ] && TYPE_STR=" (${USB_TYPE})"
         PWR_STR=""
-        [ -n "$BAT_PWR" ] && PWR_STR=" | ~${BAT_PWR}"
+        if [ -n "$USB_PWR" ] && [ -n "$BAT_PWR" ]; then
+            PWR_STR=" | ${USB_PWR} in / ${BAT_PWR} bat"
+        elif [ -n "$BAT_PWR" ]; then
+            PWR_STR=" | ~${BAT_PWR}"
+        fi
         CHG_STR="${QC_STR}${TYPE_STR}${ICL_STR}${PWR_STR}"
     else
         CHG_STR="Unplugged"
         [ -n "$BAT_PWR" ] && CHG_STR="${CHG_STR} (~${BAT_PWR} draw)"
     fi
 
+    UPTIME_STR=$(get_uptime)
+    SE_STATE="Unknown"
+    if [ -r /sys/fs/selinux/enforce ]; then
+        SE_RAW=$(read_val /sys/fs/selinux/enforce)
+        [ "$SE_RAW" = "1" ] && SE_STATE="Enforcing" || SE_STATE="Permissive"
+    elif command -v getenforce >/dev/null 2>&1; then
+        SE_GET=$(getenforce 2>/dev/null)
+        [ -n "$SE_GET" ] && SE_STATE="$SE_GET"
+    fi
+
     TCP_CC=$(read_val /proc/sys/net/ipv4/tcp_congestion_control)
     [ -z "$TCP_CC" ] && TCP_CC="N/A"
     MGLRU=$(read_val /sys/kernel/mm/lru_gen/enabled)
-    case "$MGLRU" in
-        "") MGLRU_STR="N/A" ;;
-        "0x0000"|"0") MGLRU_STR="Disabled ($MGLRU)" ;;
-        *) MGLRU_STR="Enabled ($MGLRU)" ;;
-    esac
+    [ -z "$MGLRU" ] && MGLRU="N/A"
     IO_SCHED=$(extract_comp_algo /sys/block/sda/queue/scheduler)
     [ -z "$IO_SCHED" ] && IO_SCHED=$(read_val /sys/block/sda/queue/scheduler | sed -n 's/.*\[\([^]]*\)\].*/\1/p')
+    A_IDLER=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adreno_idler_active)
     ABOOST=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adrenoboost)
-    ABOOST_STR=""
-    [ -n "$ABOOST" ] && ABOOST_STR=" | ABoost=${ABOOST}"
+    GPU_EXT=""
+    [ -n "$A_IDLER" ] && GPU_EXT="${GPU_EXT} | Idler=${A_IDLER}"
+    [ -n "$ABOOST" ] && GPU_EXT="${GPU_EXT} | ABoost=${ABOOST}"
     IO_STR=""
     [ -n "$IO_SCHED" ] && IO_STR=" | IO=${IO_SCHED}"
 
     printf '%s\n' \
         "" \
-        "${Y}  ____   ___   ____  ___  ${N}  ${C}E404 CYBERNETIC FETCH${N}" \
-        "${Y}"' |  _ \ / _ \ / ___|/ _ \ '"${N}  ${W}Credit  :${N} ${G}Dalu Raziq Hidayatullah${N}" \
-        "${Y}"' | |_) | | | | |   | | | |'"${N}  ${W}Device  :${N} ${MODEL} (${CODENAME})" \
-        "${Y}"' |  __/| |_| | |___| |_| |'"${N}  ${W}Android :${N} ${ANDROID_VER:-N/A} | ${W}Kernel:${N} ${KERNEL_VER}" \
-        "${Y}"' |_|    \___/ \____|\___/ '"${N}  ${W}CPU     :${N} ${CPU_PCT} (${F0}/${F4}/${F7} MHz)" \
-        "${C}  >> E404 KERNEL VAYU <<  ${N}  ${W}GPU     :${N} ${GPU_STR}" \
-        "                            ${W}RAM     :${N} ${RAM_STR}" \
-        "                            ${W}ZRAM    :${N} ${ZRAM_STR}" \
-        "                            ${W}IP Addr :${N} ${IP_ADDR}" \
-        "                            ${W}MAC Addr:${N} ${MAC_ADDR}" \
-        "                            ${W}Battery :${N} ${BAT_CAP:-?}% (${BAT_STATUS:-?}, ${BAT_HEALTH:-?}) ${BAT_TEMP} | ${BAT_VOLT} | ${BAT_CURR} mA${BAT_LIFE}" \
-        "                            ${W}Charging:${N} ${CHG_STR}" \
-        "                            ${W}Tuning  :${N} TCP=${TCP_CC} | FastChg=${FC_STR} | FAS=${FAS_STR}${GAME_STR}${ABOOST_STR}${IO_STR} | MGLRU=${MGLRU_STR}"
-    [ -n "$WATCH_HINT" ] && printf '%s\n' "                            ${C}${WATCH_HINT}${N}"
+        "${Y}  ____  _  _    ___   _  _   ${N} ${C}E404 KERNEL FETCH (R6)${N}" \
+        "${Y}"' | ___|| || |  / _ \ | || |  '"${N} ${W}Credit  :${N} ${G}Dalu Raziq Hidayatullah${N}" \
+        "${Y}"' |  _| | || |_| | | || || |_ '"${N} ${W}Device  :${N} ${MODEL} (${CODENAME})" \
+        "${Y}"' | |___|__   _| |_| ||__   _|'"${N} ${W}OS      :${N} Android ${ANDROID_VER:-N/A} | ${W}Kernel:${N} ${KERNEL_VER}" \
+        "${Y}"' |____|   |_|  \___/    |_|  '"${N} ${W}Runtime :${N} Up ${UPTIME_STR} | SELinux: ${SE_STATE}" \
+        "${C} ═════════════════════════════════════════════════════════════${N}" \
+        "  ${W}CPU      :${N} ${CPU_PCT} (${F0}/${F4}/${F7} MHz) | FAS: ${FAS_STR}${GAME_STR}" \
+        "  ${W}GPU      :${N} ${GPU_STR}${GPU_EXT}" \
+        "  ${W}RAM      :${N} ${RAM_STR}" \
+        "  ${W}ZRAM     :${N} ${ZRAM_STR}" \
+        "  ${W}Network  :${N} IP=${IP_ADDR} | MAC=${MAC_ADDR}" \
+        "  ${W}Battery  :${N} ${BAT_CAP:-?}% (${BAT_STATUS:-?}, ${BAT_HEALTH:-?}) ${BAT_TEMP} | ${BAT_VOLT} | ${BAT_CURR} mA"
+    [ -n "$BAT_LIFE" ] && printf '%s\n' "  ${W}Bat Cap  :${N} ${BAT_LIFE}"
+    printf '%s\n' \
+        "  ${W}Charging :${N} ${CHG_STR}" \
+        "  ${W}Tuning   :${N} TCP=${TCP_CC}${IO_STR} | FastChg=${FC_STR} | MGLRU=${MGLRU}" \
+        "${C} ═════════════════════════════════════════════════════════════${N}"
+    [ "$E404_ROOT_MISSING" = "1" ] && printf '%s\n' "  ${Y}[!] Root not granted for Termux: grant in ReSukiSU or run 'su -c e404'${N}"
+    [ -n "$WATCH_HINT" ] && printf '%s\n' "  ${C}${WATCH_HINT}${N}"
     printf '\n'
 }
 
@@ -458,16 +596,22 @@ render_ram() {
     MGLRU=$(read_val /sys/kernel/mm/lru_gen/enabled)
     [ -z "$MGLRU" ] && MGLRU="N/A"
 
+    RAM_BAR=$(make_bar "$USED_MB" "$TOT_MB")
+    SW_BAR=$(make_bar "$SW_USED_MB" "$SW_TOT_MB")
+
     printf '%s\n' \
         "" \
-        "${C}E404 RAM & ZRAM MONITOR${N}  (${W}Credit:${N} ${G}Dalu Raziq Hidayatullah${N})" \
+        "${C} ╔═════════════════════════════════════════════════════════╗${N}" \
+        "${C} ║${N}  ${W}E404 RAM & ZRAM MONITOR${N}  (${G}Dalu Raziq Hidayatullah${N})     ${C}║${N}" \
+        "${C} ╚═════════════════════════════════════════════════════════╝${N}" \
         "  ${W}RAM Total    :${N} ${TOT_MB} MB" \
         "  ${W}RAM Available:${N} ${G}${AVAIL_MB} MB ($((AVAIL_PCT10 / 10)).$((AVAIL_PCT10 % 10))%)${N} | FreeRaw: ${FREE_MB} MB" \
-        "  ${W}RAM Used     :${N} ${Y}${USED_MB} MB ($((USED_PCT10 / 10)).$((USED_PCT10 % 10))%)${N} | Cache+Slab: ${CACHE_MB} MB" \
-        "  ${W}Swap (ZRAM)  :${N} ${SW_USED_MB} / ${SW_TOT_MB} MB used (Free: ${SW_FREE_MB} MB)" \
+        "  ${W}RAM Used     :${N} ${Y}${USED_MB} MB ($((USED_PCT10 / 10)).$((USED_PCT10 % 10))%)${N} ${RAM_BAR} | Cache+Slab: ${CACHE_MB} MB" \
+        "  ${W}Swap (ZRAM)  :${N} ${SW_USED_MB} / ${SW_TOT_MB} MB used ${SW_BAR} (Free: ${SW_FREE_MB} MB)" \
         "  ${W}ZRAM Detail  :${N} Algo=${Z_ALGO} | Orig=${Z_ORIG_MB} MB -> Compr=${Z_COMPR_MB} MB (Mem=${Z_MEM_MB} MB, Ratio=${Z_RATIO})" \
         "  ${W}ION Pool     :${N} ${ION_STR}" \
-        "  ${W}VM Tuning    :${N} swappiness=${SWAPPINESS:-?} | page-cluster=${PG_CLUSTER:-?} | MGLRU=${MGLRU}"
+        "  ${W}VM Tuning    :${N} swappiness=${SWAPPINESS:-?} | page-cluster=${PG_CLUSTER:-?} | MGLRU=${MGLRU}" \
+        "${C} ═══════════════════════════════════════════════════════════${N}"
     [ -n "$WATCH_HINT" ] && printf '%s\n' "  ${C}${WATCH_HINT}${N}"
     printf '\n'
 }
@@ -603,7 +747,9 @@ handle_check() {
 
     printf '%s\n' \
         "" \
-        "${C}E404 SYSTEM & STEALTH DIAGNOSTICS${N}" \
+        "${C} ╔═════════════════════════════════════════════════════════╗${N}" \
+        "${C} ║${N}  ${W}E404 SYSTEM & STEALTH DIAGNOSTICS${N}                      ${C}║${N}" \
+        "${C} ╚═════════════════════════════════════════════════════════╝${N}" \
         "  ${W}Kernel    :${N} $(uname -r)" \
         "  ${W}SELinux   :${N} ${SE_STATE} | unpriv_bpf_disabled=${BPF_UNPRIV:-N/A}" \
         "  ${W}MGLRU     :${N} enabled=${MGLRU_EN:-N/A} min_ttl=${MGLRU_TTL:-N/A}ms" \
@@ -611,7 +757,8 @@ handle_check() {
         "  ${W}ZRAM      :${N} ${ZRAM_ALG:-N/A} (writeback=${ZRAM_BD:-none})" \
         "  ${W}UFS sda   :${N} ${IO_SCHED:-N/A} | ra=${IO_RA:-N/A}KB | rot=${IO_ROT:-N/A}" \
         "  ${W}CPU / GPU :${N} FAS_prof=${FAS_PROF:-N/A} | AdrenoIdler=${A_IDLER:-N/A} | ABoost=${ABOOST:-N/A}" \
-        "  ${W}TurboChg  :${N} force_fast_charge=${FC_EN:-N/A} (6A/33W)" \
+        "  ${W}TurboChg  :${N} force_fast_charge=${FC_EN:-N/A} (7A/33W+)" \
+        "${C} ═══════════════════════════════════════════════════════════${N}" \
         ""
 }
 

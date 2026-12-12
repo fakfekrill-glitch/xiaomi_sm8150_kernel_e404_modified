@@ -424,6 +424,40 @@ static int get_step_chg_jeita_setting_from_profile(struct step_chg_info *chip)
 		of_property_read_bool(profile_node, "mi,six-pin-battery");
 	chip->use_bq_pump =
 		of_property_read_bool(profile_node, "qcom,use-bq-pump");
+
+#ifdef CONFIG_MACH_XIAOMI_VAYU
+	/* Lift stock DTBO 5.9A/5.4A step-chg and 2.5A warm JEITA throttles */
+	if (chip->step_chg_cfg_valid) {
+		int i;
+
+		for (i = 0; i < MAX_STEP_CHG_ENTRIES; i++) {
+			struct range_data *r = &chip->step_chg_config->fcc_cfg[i];
+
+			if (!r->value)
+				break;
+			if (r->high_threshold <= 4230000)
+				r->value = max_t(u32, r->value, 7000000);
+			else if (r->high_threshold <= 4400000)
+				r->value = max_t(u32, r->value, 6500000);
+			else if (r->high_threshold <= 4450000)
+				r->value = max_t(u32, r->value, 6000000);
+		}
+	}
+	if (chip->sw_jeita_cfg_valid) {
+		int i;
+
+		for (i = 0; i < MAX_STEP_CHG_ENTRIES; i++) {
+			struct range_data *r = &chip->jeita_fcc_config->fcc_cfg[i];
+
+			if (!r->value)
+				break;
+			if (r->low_threshold >= 150 && r->high_threshold <= 450)
+				r->value = max_t(u32, r->value, 7000000);
+			else if (r->low_threshold >= 440 && r->high_threshold <= 500)
+				r->value = max_t(u32, r->value, 4500000);
+		}
+	}
+#endif
 	return rc;
 }
 
@@ -534,9 +568,6 @@ static int get_val(struct range_data *range, int hysteresis, int current_index,
 
 	if (threshold < range[0].low_threshold) {
 		*new_index = 0;
-		*val = range[*new_index].value;
-	} else if (threshold > range[MAX_STEP_CHG_ENTRIES - 1].low_threshold) {
-		*new_index = MAX_STEP_CHG_ENTRIES - 1;
 		*val = range[*new_index].value;
 	}
 
@@ -655,12 +686,10 @@ static int handle_step_chg_config(struct step_chg_info *chip)
 		goto update_time;
 	}
 
-	if (chip->use_bq_pump) {
-		if (is_bq25970_available(chip)) {
-			rc = power_supply_get_property(chip->bq_psy,
-				POWER_SUPPLY_PROP_TI_BATTERY_VOLTAGE, &pval);
-			pval.intval = pval.intval * 1000;
-		}
+	if (chip->use_bq_pump && is_bq25970_available(chip)) {
+		rc = power_supply_get_property(chip->bq_psy,
+			POWER_SUPPLY_PROP_TI_BATTERY_VOLTAGE, &pval);
+		pval.intval = pval.intval * 1000;
 	} else {
 		if (chip->step_chg_config->param.use_bms)
 			rc = power_supply_get_property(chip->bms_psy,
@@ -909,7 +938,7 @@ static int handle_jeita(struct step_chg_info *chip)
 		return rc;
 	}
 	if (pval.intval) {
-		if (batt_soc < 95) {
+		if (batt_soc < 98) {
 			if (!ffc_temp_is_high && batt_temp > FFC_CHG_TERM_TEMP_THRESHOLD +10) {
 				ffc_temp_is_high = true;
 				set_term_curr_flag = true;

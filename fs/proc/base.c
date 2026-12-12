@@ -1078,8 +1078,10 @@ static int __set_oom_adj(struct file *file, int oom_adj, bool legacy)
 		task->signal->oom_score_adj_min = (short)oom_adj;
 	trace_oom_score_adj_update(task);
 #ifdef CONFIG_E404_ATTRIBUTES
-	if (oom_adj >= 700)
+	if (oom_adj >= 700) {
 		strncpy(task_comm, task->comm, TASK_COMM_LEN);
+		task_comm[TASK_COMM_LEN - 1] = '\0';
+	}
 #endif
 
 	if (mm) {
@@ -1107,23 +1109,21 @@ static int __set_oom_adj(struct file *file, int oom_adj, bool legacy)
 	}
 err_unlock:
 	mutex_unlock(&oom_adj_mutex);
-	put_task_struct(task);
 #ifdef CONFIG_E404_ATTRIBUTES
 	/* Choke fuckass apps from background */
-	if (!err && oom_adj >= 700) {
-		if (e404_comm_blocked(task->comm)) {
-			struct task_kill_info *kinfo;
+	if (!err && oom_adj >= 700 && e404_comm_blocked(task_comm)) {
+		struct task_kill_info *kinfo;
 
-			kinfo = kmalloc(sizeof(*kinfo), GFP_KERNEL);
-			if (kinfo) {
-				get_task_struct(task);
-				kinfo->task = task;
-				INIT_WORK(&kinfo->work, proc_kill_task);
-				schedule_work(&kinfo->work);
-			}
+		kinfo = kmalloc(sizeof(*kinfo), GFP_KERNEL);
+		if (kinfo) {
+			get_task_struct(task);
+			kinfo->task = task;
+			INIT_WORK(&kinfo->work, proc_kill_task);
+			schedule_work(&kinfo->work);
 		}
 	}
 #endif
+	put_task_struct(task);
 	return err;
 }
 

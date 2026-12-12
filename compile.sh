@@ -180,38 +180,54 @@ zipbuild() {
     if [[ "$TARGET" == "VAYBPF" ]]; then
         ZIP_NAME="RE404-VAYU-ResukiSU-SuSFS-BPF.zip"
         cat << 'EOF' > banner
-  ______ _  _    ___  _  _ 
- |  ____| || |  / _ \| || |
- | |__  | || |_| | | | || |_
- |  __| |__   _| | | |__   _|
- | |____   | | | |_| |  | |  
- |______|  |_|  \___/   |_|  
- ╔════════════════════════════════════════╗
- ║      >> E404 CYBERNETIC KERNEL <<      ║
- ║  • Target  : Android 15 / 16 / 17+     ║
- ║  • Core    : eBPF + ReSukiSU + SuSFS   ║
- ║  • Engine  : MGLRU | FastChg6A | BBR+  ║
- ║  • Device  : POCO X3 Pro (vayu/bhima)  ║
- ║  • Author  : Dalu Raziq Hidayatullah   ║
- ╚════════════════════════════════════════╝
+   _____  _  _    ___   _  _     ____   __
+  | ____|| || |  / _ \ | || |   |  _ \ / /_
+  |  _|  | || |_| | | || || |_  | |_) | '_ \
+  | |___ |__   _| |_| ||__   _| |  _ <| (_) |
+  |_____|   |_|  \___/    |_|   |_| \_\\___/
+ ╔═════════════════════════════════════════════╗
+ ║        E404 KERNEL R6 | POCO X3 PRO         ║
+ ║           codename : vayu / bhima           ║
+ ╠═════════════════════════════════════════════╣
+ ║  Target     : Android 15 / 16 / 17+ (eBPF)  ║
+ ║  Kernel     : 4.14.356 (4.19.404R) ThinLTO  ║
+ ║  Root       : ReSukiSU BakaSU + SuSFS 1.5.5 ║
+ ║  Sched      : CASS + FAS Profiles + PELT-8  ║
+ ║  MM / IO    : MGLRU + LZ4 ZRAM + UFS blk-mq ║
+ ║  GPU / ISA  : Adreno Idler/Boost + Kryo LSE ║
+ ║  Power      : 7A / 33W+ Hard Turbo Charge   ║
+ ║  Network    : BBRv3 | FQ | WireGuard | PSI  ║
+ ║  Compiler   : Neutron Clang 24 (-mtune=a76) ║
+ ║  Maintainer : Dalu Raziq Hidayatullah       ║
+ ╠═════════════════════════════════════════════╣
+ ║  CLI: Run 'e404' or 'e404 check' in Termux  ║
+ ╚═════════════════════════════════════════════╝
 EOF
     else
         ZIP_NAME="RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip"
         cat << 'EOF' > banner
-  ______ _  _    ___  _  _ 
- |  ____| || |  / _ \| || |
- | |__  | || |_| | | | || |_
- |  __| |__   _| | | |__   _|
- | |____   | | | |_| |  | |  
- |______|  |_|  \___/   |_|  
- ╔════════════════════════════════════════╗
- ║      >> E404 CYBERNETIC KERNEL <<      ║
- ║  • Target  : Android 12 - 14 / HyperOS ║
- ║  • Core    : Non-BPF + ReSukiSU + SuSFS║
- ║  • Engine  : MGLRU | FastChg6A | BBR+  ║
- ║  • Device  : POCO X3 Pro (vayu/bhima)  ║
- ║  • Author  : Dalu Raziq Hidayatullah   ║
- ╚════════════════════════════════════════╝
+   _____  _  _    ___   _  _     ____   __
+  | ____|| || |  / _ \ | || |   |  _ \ / /_
+  |  _|  | || |_| | | || || |_  | |_) | '_ \
+  | |___ |__   _| |_| ||__   _| |  _ <| (_) |
+  |_____|   |_|  \___/    |_|   |_| \_\\___/
+ ╔═════════════════════════════════════════════╗
+ ║        E404 KERNEL R6 | POCO X3 PRO         ║
+ ║           codename : vayu / bhima           ║
+ ╠═════════════════════════════════════════════╣
+ ║  Target     : Android 12 to 14 / HyperOS    ║
+ ║  Kernel     : 4.14.356 (4.19.404R) ThinLTO  ║
+ ║  Root       : ReSukiSU BakaSU + SuSFS 1.5.5 ║
+ ║  Sched      : CASS + FAS Profiles + PELT-8  ║
+ ║  MM / IO    : MGLRU + LZ4 ZRAM + UFS blk-mq ║
+ ║  GPU / ISA  : Adreno Idler/Boost + Kryo LSE ║
+ ║  Power      : 7A / 33W+ Hard Turbo Charge   ║
+ ║  Network    : BBRv3 | FQ | WireGuard | PSI  ║
+ ║  Compiler   : Neutron Clang 24 (-mtune=a76) ║
+ ║  Maintainer : Dalu Raziq Hidayatullah       ║
+ ╠═════════════════════════════════════════════╣
+ ║  CLI: Run 'e404' or 'e404 check' in Termux  ║
+ ╚═════════════════════════════════════════════╝
 EOF
     fi
     rm -f "$BASE_DIR/$ZIP_NAME"
@@ -305,8 +321,8 @@ compilebuild() {
 
 makebuild() {
     # Config modifications
-    export KBUILD_BUILD_USER="vyn"
-    export KBUILD_BUILD_HOST="fedora"
+    export KBUILD_BUILD_USER="peter"
+    export KBUILD_BUILD_HOST="Arch"
     #sed -i '/CONFIG_KALLSYMS=/c\CONFIG_KALLSYMS=n' out/.config
     #sed -i '/CONFIG_KALLSYMS_BASE_RELATIVE=/c\CONFIG_KALLSYMS_BASE_RELATIVE=n' out/.config
     #sed -i '/CONFIG_KSU_SUSFS=/c\CONFIG_KSU_SUSFS=n' out/.config
