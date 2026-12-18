@@ -10,10 +10,27 @@ R=$(printf '\033[1;31m')
 W=$(printf '\033[1;37m')
 N=$(printf '\033[0m')
 
+resolve_self() {
+    _self="$0"
+    case "$_self" in
+        */*) ;;
+        *) _self=$(command -v "$0" 2>/dev/null || echo "$0") ;;
+    esac
+    if [ ! -r "$_self" ]; then
+        for _p in /data/adb/modules/e404_cli/system/bin/e404 /data/adb/ksu/bin/e404 /system/bin/e404 /data/data/com.termux/files/usr/bin/e404; do
+            if [ -r "$_p" ]; then
+                _self="$_p"
+                break
+            fi
+        done
+    fi
+    printf '%s' "$_self"
+}
+
 E404_ROOT_MISSING=0
 if [ "$(id -u 2>/dev/null || echo 1)" -ne 0 ] && [ "${E404_NO_SU:-0}" != "1" ]; then
     case "$1" in
-        -h|--help|help) ;;
+        -h|--help|help|__chgloop) ;;
         *)
             E404_SU=""
             for _su in "$(command -v su 2>/dev/null)" /debug_ramdisk/su /sbin/su /system/bin/su /system/xbin/su /data/adb/ksu/bin/su /data/adb/ap/bin/su /su/bin/su; do
@@ -22,20 +39,8 @@ if [ "$(id -u 2>/dev/null || echo 1)" -ne 0 ] && [ "${E404_NO_SU:-0}" != "1" ]; 
                     break
                 fi
             done
-            if [ -n "$E404_SU" ] && [ "$("$E404_SU" -c 'id -u' 2>/dev/null)" = "0" ]; then
-                E404_SELF="$0"
-                case "$E404_SELF" in
-                    */*) ;;
-                    *) E404_SELF=$(command -v "$0" 2>/dev/null || echo "$0") ;;
-                esac
-                if [ ! -r "$E404_SELF" ]; then
-                    for _p in /data/adb/modules/e404_cli/system/bin/e404 /data/adb/ksu/bin/e404 /system/bin/e404 /data/data/com.termux/files/usr/bin/e404; do
-                        if [ -r "$_p" ]; then
-                            E404_SELF="$_p"
-                            break
-                        fi
-                    done
-                fi
+            if [ -n "$E404_SU" ] && [ "$("$E404_SU" -c 'id -u' </dev/null 2>/dev/null)" = "0" ]; then
+                E404_SELF=$(resolve_self)
                 _args=""
                 for _a in "$@"; do
                     _esc=$(printf '%s' "$_a" | sed "s/'/'\\\\''/g")
@@ -129,20 +134,27 @@ get_uptime() {
 show_usage() {
     printf '%s\n' \
         "" \
-        "${C} ╔══════════════════════════════════════════════════╗${N}" \
-        "${C} ║${N}  ${W}E404 KERNEL CLI FETCH (R6)${N}                      ${C}║${N}" \
-        "${C} ║${N}  Maintainer : ${G}Dalu Raziq Hidayatullah${N}            ${C}║${N}" \
-        "${C} ╚══════════════════════════════════════════════════╝${N}" \
+        "${C} ╔════════════════════════════════════════════════════════╗${N}" \
+        "${C} ║${N}  ${W}E404 KERNEL CLI FETCH (R7)${N}                            ${C}║${N}" \
+        "${C} ║${N}  Maintainer : ${G}Dalu Raziq Hidayatullah${N}                  ${C}║${N}" \
+        "${C} ╚════════════════════════════════════════════════════════╝${N}" \
         " ${W}Usage:${N}" \
-        "   e404                 Show full kernel and hardware summary" \
-        "   e404 -w              Live 1s monitor (clocks, temps, wattage)" \
-        "   e404 ram [-w]        Show RAM, Swap, ION, and ZRAM details" \
-        "   e404 profile [mode]  Show or set profile (battery|balanced|performance)" \
-        "   e404 fc [0|1]        Show or toggle Force 7A Fast Charge" \
-        "   e404 fas [0|1]       Show or toggle Frame Aware Scaling (FAS)" \
-        "   e404 game [0|1]      Show or toggle Novatek gaming touch mode" \
-        "   e404 check           Show SELinux, PSI, MGLRU, UFS, GPU, ZRAM checks" \
-        "   e404 -h              Show this help" \
+        "   e404                    Show full kernel and hardware summary" \
+        "   e404 -w                 Live 1s monitor (clocks, temps, wattage)" \
+        "   e404 ram [-w]           Show RAM, Swap, ION, THP, and ZRAM details" \
+        "   e404 profile [mode]     Profile (battery|balanced|performance)" \
+        "   e404 clock [cpu|gpu|reset] Set CPU (0|4|7) & GPU min/max clocks" \
+        "   e404 fc [0|1]           Show or toggle Force 7A Fast Charge" \
+        "   e404 chgstop [50-100|off] Charge stop limit (%)" \
+        "   e404 hbm [0|1]          Show or toggle display High Brightness (HBM)" \
+        "   e404 kcal [preset|R G B] Display color preset (default|amoled|natural|cool|night)" \
+        "   e404 wb [0|1]           Show or toggle UFS 3.1 WriteBooster" \
+        "   e404 net [subcmd]       Network control (status|tcp|qdisc|reset)" \
+        "   e404 cake [on|off|fq] [if] Toggle CAKE, FQ-CoDel (default), or FQ qdisc" \
+        "   e404 fas [0|1]          Show or toggle Frame Aware Scaling (FAS)" \
+        "   e404 game [0|1]         Show or toggle Novatek gaming touch mode" \
+        "   e404 check              Show SELinux, SuSFS, MGLRU, THP, UFS WB, CAKE" \
+        "   e404 -h                 Show this help" \
         ""
 }
 
@@ -175,6 +187,496 @@ extract_comp_algo() {
         esac
     done
     echo "$algos"
+}
+
+find_hbm_node() {
+    for _h in /sys/class/drm/card0-DSI-1/hbm /sys/class/backlight/panel0-backlight/hbm_mode /sys/devices/platform/soc/soc:qcom,dsi-display-primary/hbm /sys/devices/platform/soc/soc:qcom,dsi-display*/hbm /sys/class/drm/card*-DSI-*/hbm /sys/class/backlight/*/hbm_mode; do
+        if [ -e "$_h" ]; then
+            printf '%s' "$_h"
+            return 0
+        fi
+    done
+    return 1
+}
+
+find_ufs_dir() {
+    for _u in /sys/devices/platform/soc/1d84000.ufshc /sys/devices/platform/soc/*ufshc* /sys/bus/platform/drivers/ufshcd-qcom/*ufshc* /sys/bus/platform/devices/*ufshc* /sys/devices/platform/*ufshc* /sys/class/scsi_host/host*/device; do
+        if [ -e "$_u/wb_on" ]; then
+            printf '%s' "$_u"
+            return 0
+        fi
+    done
+    return 1
+}
+
+find_tc_bin() {
+    _tc=$(command -v tc 2>/dev/null)
+    [ -n "$_tc" ] && [ -x "$_tc" ] && { printf '%s' "$_tc"; return 0; }
+    for _p in /system/bin/tc /vendor/bin/tc /data/data/com.termux/files/usr/bin/tc; do
+        if [ -x "$_p" ]; then
+            printf '%s' "$_p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+chgstop_dir() {
+    if [ -d /data/adb ] && [ -w /data/adb ]; then
+        printf '/data/adb'
+    else
+        printf '/data/local/tmp'
+    fi
+}
+
+apply_chg_state() {
+    _susp="$1"
+    _susp_node="/sys/class/power_supply/battery/input_suspend"
+    _en_node="/sys/class/power_supply/battery/charging_enabled"
+    if [ -w "$_susp_node" ]; then
+        write_node "$_susp_node" "$_susp" "Charging Suspend" || return 1
+    elif [ -w "$_en_node" ]; then
+        _en=1
+        [ "$_susp" = "1" ] && _en=0
+        write_node "$_en_node" "$_en" "Charging Enable" || return 1
+    else
+        printf '%s\n' "${R}Charging control: root required or sysfs missing${N}" >&2
+        return 1
+    fi
+}
+
+handle_hbm() {
+    node=$(find_hbm_node) || {
+        printf 'Display HBM: N/A (node not found)\n' >&2
+        return 1
+    }
+    if [ -z "$1" ]; then
+        cur=$(read_val "$node")
+        case "$cur" in
+            0) printf 'Display HBM (Outdoor): Off (0) [%s]\n' "$node" ;;
+            "" ) printf 'Display HBM (Outdoor): N/A\n' ;;
+            *) printf 'Display HBM (Outdoor): On (%s) [%s]\n' "$cur" "$node" ;;
+        esac
+        return 0
+    fi
+    b=$(parse_bool "$1") || {
+        printf 'Invalid value: %s (use 1/on or 0/off)\n' "$1" >&2
+        return 1
+    }
+    write_node "$node" "$b" "Display HBM" || return 1
+    [ "$b" = "1" ] && printf 'Display HBM (Outdoor): On\n' || printf 'Display HBM (Outdoor): Off\n'
+}
+
+kcal_write_all() {
+    _kdir="/sys/module/msm_kcal_compat/parameters"
+    write_node "$_kdir/kcal_red" "$1" "KCAL Red" || return 1
+    write_node "$_kdir/kcal_green" "$2" "KCAL Green" || return 1
+    write_node "$_kdir/kcal_blue" "$3" "KCAL Blue" || return 1
+    write_node "$_kdir/kcal_hue" "$4" "KCAL Hue" || return 1
+    write_node "$_kdir/kcal_sat" "$5" "KCAL Sat" || return 1
+    write_node "$_kdir/kcal_val" "$6" "KCAL Val" || return 1
+    write_node "$_kdir/kcal_cont" "$7" "KCAL Cont" || return 1
+}
+
+handle_kcal() {
+    _kdir="/sys/module/msm_kcal_compat/parameters"
+    if [ ! -d "$_kdir" ]; then
+        printf 'KCAL: sysfs directory not found (%s)\n' "$_kdir" >&2
+        return 1
+    fi
+    if [ -z "$1" ]; then
+        kr=$(read_val "$_kdir/kcal_red")
+        kg=$(read_val "$_kdir/kcal_green")
+        kb=$(read_val "$_kdir/kcal_blue")
+        kh=$(read_val "$_kdir/kcal_hue")
+        ks=$(read_val "$_kdir/kcal_sat")
+        kv=$(read_val "$_kdir/kcal_val")
+        kc=$(read_val "$_kdir/kcal_cont")
+        printf 'KCAL: RGB=(%s %s %s) Hue=%s Sat=%s Val=%s Cont=%s\n' \
+            "${kr:-?}" "${kg:-?}" "${kb:-?}" "${kh:-?}" "${ks:-?}" "${kv:-?}" "${kc:-?}"
+        printf 'Presets: default | amoled | natural | cool | night | <R> <G> <B>\n'
+        return 0
+    fi
+    if [ -n "$2" ] && [ -n "$3" ]; then
+        for _v in "$1" "$2" "$3"; do
+            case "$_v" in
+                ''|*[!0-9]*)
+                    printf 'Invalid RGB component: %s (expected 20-256)\n' "$_v" >&2
+                    return 1
+                    ;;
+            esac
+            if [ "$_v" -lt 20 ] || [ "$_v" -gt 256 ]; then
+                printf 'RGB component out of range (20-256): %s\n' "$_v" >&2
+                return 1
+            fi
+        done
+        write_node "$_kdir/kcal_red" "$1" "KCAL Red" || return 1
+        write_node "$_kdir/kcal_green" "$2" "KCAL Green" || return 1
+        write_node "$_kdir/kcal_blue" "$3" "KCAL Blue" || return 1
+        printf 'KCAL RGB set: (%s %s %s)\n' "$1" "$2" "$3"
+        return 0
+    fi
+    case "$1" in
+        default|stock|reset)
+            kcal_write_all 256 256 256 0 255 255 255 || return 1
+            printf 'KCAL preset applied: Default (RGB 256/256/256, Sat 255)\n'
+            ;;
+        amoled|vivid)
+            kcal_write_all 254 254 256 0 285 255 262 || return 1
+            printf 'KCAL preset applied: AMOLED/Vivid (RGB 254/254/256, Sat 285, Cont 262)\n'
+            ;;
+        natural|warm)
+            kcal_write_all 256 246 234 0 260 255 255 || return 1
+            printf 'KCAL preset applied: Natural/Warm (RGB 256/246/234, Sat 260)\n'
+            ;;
+        cool|crisp)
+            kcal_write_all 244 250 256 0 265 255 255 || return 1
+            printf 'KCAL preset applied: Cool/Crisp (RGB 244/250/256, Sat 265)\n'
+            ;;
+        night|reading)
+            kcal_write_all 256 216 168 0 235 250 250 || return 1
+            printf 'KCAL preset applied: Night/Reading (RGB 256/216/168, Sat 235)\n'
+            ;;
+        *)
+            printf 'Unknown KCAL preset: %s (use default|amoled|natural|cool|night or R G B)\n' "$1" >&2
+            return 1
+            ;;
+    esac
+}
+
+stop_chg_watcher() {
+    _sdir=$(chgstop_dir)
+    if [ -r "$_sdir/e404_chgstop.pid" ]; then
+        _pid=$(cat "$_sdir/e404_chgstop.pid" 2>/dev/null)
+        case "$_pid" in
+            ''|*[!0-9]*) ;;
+            *) kill "$_pid" 2>/dev/null || true ;;
+        esac
+        rm -f "$_sdir/e404_chgstop.pid"
+    fi
+    rm -f "$_sdir/e404_chgstop.limit"
+}
+
+run_chgloop() {
+    _sdir=$(chgstop_dir)
+    while true; do
+        [ -r "$_sdir/e404_chgstop.limit" ] || exit 0
+        _lim=$(cat "$_sdir/e404_chgstop.limit" 2>/dev/null)
+        case "$_lim" in
+            ''|*[!0-9]*) exit 0 ;;
+        esac
+        _mpid=$(cat "$_sdir/e404_chgstop.pid" 2>/dev/null)
+        [ -n "$_mpid" ] && [ "$_mpid" != "$$" ] && exit 0
+        _cap=$(read_val /sys/class/power_supply/battery/capacity)
+        if [ -n "$_cap" ]; then
+            _susp_cur=$(read_val /sys/class/power_supply/battery/input_suspend)
+            if [ "$_cap" -ge "$_lim" ] && [ "${_susp_cur:-0}" = "0" ]; then
+                apply_chg_state 1 >/dev/null 2>&1 || true
+            elif [ "$_cap" -le "$((_lim - 3))" ] && [ "${_susp_cur:-0}" != "0" ]; then
+                apply_chg_state 0 >/dev/null 2>&1 || true
+            fi
+        fi
+        sleep 15 2>/dev/null || exit 0
+    done
+}
+
+handle_chgstop() {
+    _sdir=$(chgstop_dir)
+    _cap=$(read_val /sys/class/power_supply/battery/capacity)
+    _susp=$(read_val /sys/class/power_supply/battery/input_suspend)
+    _cur_lim=$(read_val "$_sdir/e404_chgstop.limit")
+    if [ -z "$1" ]; then
+        if [ -n "$_cur_lim" ]; then
+            _lim_msg="Active at ${_cur_lim}%"
+        else
+            _lim_msg="Off"
+        fi
+        printf 'Charge Stop: %s (Battery=%s%% | input_suspend=%s)\n' \
+            "$_lim_msg" "${_cap:-?}" "${_susp:-N/A}"
+        return 0
+    fi
+    case "$1" in
+        0|off|OFF|disable|reset)
+            stop_chg_watcher
+            apply_chg_state 0 || return 1
+            printf 'Charge Stop: Disabled (charging resumed)\n'
+            return 0
+            ;;
+    esac
+    case "$1" in
+        ''|*[!0-9]*)
+            printf 'Invalid charge stop limit: %s (use 50-100 or off)\n' "$1" >&2
+            return 1
+            ;;
+    esac
+    if [ "$1" -lt 50 ] || [ "$1" -gt 100 ]; then
+        printf 'Charge stop limit must be between 50 and 100 (or off)\n' >&2
+        return 1
+    fi
+    stop_chg_watcher
+    if [ -n "$_cap" ] && [ "$_cap" -ge "$1" ]; then
+        apply_chg_state 1 || return 1
+    else
+        apply_chg_state 0 || return 1
+    fi
+    printf '%s\n' "$1" > "$_sdir/e404_chgstop.limit" || {
+        printf 'Charge Stop: cannot write %s/e404_chgstop.limit (root required)\n' "$_sdir" >&2
+        return 1
+    }
+    E404_SELF=$(resolve_self)
+    nohup /system/bin/sh "$E404_SELF" __chgloop </dev/null >/dev/null 2>&1 &
+    printf '%s\n' "$!" > "$_sdir/e404_chgstop.pid" 2>/dev/null || true
+    printf 'Charge Stop: Armed at %s%% (current %s%%, watcher PID %s)\n' "$1" "${_cap:-?}" "$!"
+}
+
+handle_wb() {
+    _udir=$(find_ufs_dir) || {
+        printf 'UFS WriteBooster: sysfs node not found\n' >&2
+        return 1
+    }
+    if [ -z "$1" ]; then
+        _wbon=$(read_val "$_udir/wb_on")
+        _wbav=$(read_val "$_udir/wb_avail_buf")
+        _wbcu=$(read_val "$_udir/wb_cur_buf")
+        _wblt=$(read_val "$_udir/wb_life_time_est")
+        _pct_str=""
+        if [ -n "$_wbav" ]; then
+            _pct=$((_wbav * 10)) 2>/dev/null || _pct=""
+            [ -n "$_pct" ] && _pct_str=" (${_pct}% free)"
+        fi
+        case "$_wbon" in
+            1) _wb_s="On (1)" ;;
+            0) _wb_s="Off (0)" ;;
+            *) _wb_s="Unsupported/N/A" ;;
+        esac
+        printf 'UFS WriteBooster: %s | Avail=%s%s | Cur=%s | Life=%s\n' \
+            "$_wb_s" "${_wbav:-N/A}" "$_pct_str" "${_wbcu:-N/A}" "${_wblt:-N/A}"
+        return 0
+    fi
+    b=$(parse_bool "$1") || {
+        printf 'Invalid value: %s (use 1/on or 0/off)\n' "$1" >&2
+        return 1
+    }
+    write_node "$_udir/wb_on" "$b" "UFS WriteBooster" || return 1
+    [ "$b" = "1" ] && printf 'UFS WriteBooster: Enabled (1)\n' || printf 'UFS WriteBooster: Disabled (0)\n'
+}
+
+config_gz_is_real() {
+    [ -r /proc/config.gz ] && command -v zcat >/dev/null 2>&1 || return 1
+    if [ -d /sys/kernel/e404 ]; then
+        zcat /proc/config.gz 2>/dev/null | grep -q '^CONFIG_E404_ATTRIBUTES=y' || return 1
+    fi
+    return 0
+}
+
+qdisc_is_builtin() {
+    _qd="$1"
+    _def=$(read_val /proc/sys/net/core/default_qdisc)
+    if [ "$_def" = "$_qd" ]; then
+        printf 'Built-in'
+        return 0
+    fi
+    if grep -Eq "[[:space:]]${_qd}_qdisc_ops([[:space:]]|\$)" /proc/kallsyms 2>/dev/null; then
+        printf 'Built-in'
+        return 0
+    fi
+    if grep -Eq "[[:space:]]register_qdisc([[:space:]]|\$)" /proc/kallsyms 2>/dev/null; then
+        printf 'Not found'
+        return 1
+    fi
+    if config_gz_is_real; then
+        case "$_qd" in
+            cake) _sym="CONFIG_NET_SCH_CAKE" ;;
+            fq_codel) _sym="CONFIG_NET_SCH_FQ_CODEL" ;;
+            fq) _sym="CONFIG_NET_SCH_FQ" ;;
+            *) _sym="" ;;
+        esac
+        if [ -n "$_sym" ]; then
+            if zcat /proc/config.gz 2>/dev/null | grep -q "^${_sym}=y\$"; then
+                printf 'Built-in'
+                return 0
+            fi
+            printf 'Not found'
+            return 1
+        fi
+    fi
+    printf 'Unknown (root needed; /proc/config.gz is VTS-masked)'
+    return 2
+}
+
+detect_net_iface() {
+    _if="$1"
+    if [ -z "$_if" ]; then
+        _if=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* dev \([^ ]*\) .*/\1/p' | head -n 1)
+        [ -z "$_if" ] && [ -e /sys/class/net/wlan0 ] && _if="wlan0"
+        [ -z "$_if" ] && [ -e /sys/class/net/rmnet_data0 ] && _if="rmnet_data0"
+        [ -z "$_if" ] && _if="wlan0"
+    fi
+    printf '%s' "$_if"
+}
+
+show_net_iface_qdisc() {
+    _iface="$1"
+    _tc="$2"
+    if [ -n "$_tc" ]; then
+        _qshow=$("$_tc" qdisc show dev "$_iface" 2>/dev/null)
+        if [ -n "$_qshow" ]; then
+            printf '%s\n' "$_qshow" | sed 's/^/  /'
+            return 0
+        fi
+    fi
+    _iplink=$(ip -o link show dev "$_iface" 2>/dev/null | head -n 1)
+    if [ -n "$_iplink" ]; then
+        printf '  %s\n' "$_iplink"
+    elif [ -n "$_tc" ]; then
+        printf '  (tc qdisc show failed for %s)\n' "$_iface"
+    else
+        printf '  (tc binary not found; default_qdisc still applies via kernel sysctl)\n'
+    fi
+}
+
+apply_qdisc_mode() {
+    _raw="$1"
+    _iface=$(detect_net_iface "$2")
+    _tc=$(find_tc_bin)
+    case "$_raw" in
+        1|on|ON|enable|cake) _q="cake" ;;
+        0|off|OFF|disable|fq_codel|fq-codel) _q="fq_codel" ;;
+        fq) _q="fq" ;;
+        *)
+            printf 'Invalid qdisc: %s (use cake|fq_codel|fq)\n' "$_raw" >&2
+            return 1
+            ;;
+    esac
+
+    write_node /proc/sys/net/core/default_qdisc "$_q" "Default Qdisc" || return 1
+
+    _live_ok=0
+    if [ -n "$_tc" ]; then
+        _qshow=$("$_tc" qdisc show dev "$_iface" 2>/dev/null)
+        case "$_qshow" in
+            "qdisc mq "*)
+                _parents=$(printf '%s\n' "$_qshow" | sed -n 's/.* parent \([^ ]*\).*/\1/p')
+                if [ -n "$_parents" ]; then
+                    _all_ok=1
+                    for _p in $_parents; do
+                        "$_tc" qdisc replace dev "$_iface" parent "$_p" "$_q" 2>/dev/null || {
+                            _all_ok=0
+                            break
+                        }
+                    done
+                    [ "$_all_ok" = "1" ] && _live_ok=1
+                fi
+                ;;
+        esac
+        if [ "$_live_ok" = "0" ] && "$_tc" qdisc replace dev "$_iface" root "$_q" 2>/dev/null; then
+            _live_ok=1
+        fi
+    fi
+
+    if [ "$_live_ok" = "1" ]; then
+        printf 'Qdisc set on %s: %s (live + default_qdisc)\n' "$_iface" "$_q"
+    else
+        printf 'Default Qdisc set: %s (kernel sysctl updated; reconnect %s or run '\''e404 net reset'\'' to attach now)\n' "$_q" "$_iface"
+    fi
+}
+
+print_net_status() {
+    _iface=$(detect_net_iface "$1")
+    _tc=$(find_tc_bin)
+    _cake_cfg=$(qdisc_is_builtin cake)
+    _def_qd=$(read_val /proc/sys/net/core/default_qdisc)
+    _tcp_cc=$(read_val /proc/sys/net/ipv4/tcp_congestion_control)
+    _tcp_avail=$(read_val /proc/sys/net/ipv4/tcp_available_congestion_control)
+    _ip=$(ip -4 addr show dev "$_iface" 2>/dev/null | extract_ip)
+    printf 'Interface (%s) : IP=%s\n' "$_iface" "${_ip:-Disconnected}"
+    printf 'TCP Congestion   : %s (available: %s)\n' "${_tcp_cc:-N/A}" "${_tcp_avail:-N/A}"
+    printf 'Default Qdisc    : %s | kernel SCH_CAKE=%s\n' "${_def_qd:-N/A}" "$_cake_cfg"
+    show_net_iface_qdisc "$_iface" "$_tc"
+}
+
+handle_cake() {
+    if [ -z "$1" ] || [ "$1" = "status" ]; then
+        print_net_status "$2"
+        return 0
+    fi
+    case "$1" in
+        1|on|ON|enable|cake|0|off|OFF|disable|fq_codel|fq-codel|fq)
+            apply_qdisc_mode "$1" "$2"
+            ;;
+        *)
+            printf 'Usage: e404 cake [on|off|fq|status] [iface]\n' >&2
+            return 1
+            ;;
+    esac
+}
+
+handle_net() {
+    case "$1" in
+        ""|status)
+            print_net_status "$2"
+            ;;
+        tcp|cc)
+            _cur=$(read_val /proc/sys/net/ipv4/tcp_congestion_control)
+            _avail=$(read_val /proc/sys/net/ipv4/tcp_available_congestion_control)
+            if [ -z "$2" ]; then
+                printf 'TCP Congestion: %s (available: %s)\n' "${_cur:-N/A}" "${_avail:-N/A}"
+                return 0
+            fi
+            _found=0
+            for _a in $_avail; do
+                if [ "$_a" = "$2" ]; then
+                    _found=1
+                    break
+                fi
+            done
+            if [ "$_found" = "0" ] && [ -n "$_avail" ]; then
+                printf 'Unsupported TCP algorithm: %s (available: %s)\n' "$2" "$_avail" >&2
+                return 1
+            fi
+            write_node /proc/sys/net/ipv4/tcp_congestion_control "$2" "TCP Congestion" || return 1
+            printf 'TCP Congestion: %s\n' "$2"
+            ;;
+        qdisc|cake)
+            if [ -z "$2" ] || [ "$2" = "status" ]; then
+                print_net_status "$3"
+                return 0
+            fi
+            apply_qdisc_mode "$2" "$3"
+            ;;
+        reset|refresh)
+            if [ "$(id -u 2>/dev/null || echo 1)" -ne 0 ]; then
+                printf '%s\n' "${R}Network Reset: root required (run: su -c '\''e404 net reset'\'')${N}" >&2
+                return 1
+            fi
+            _iface=$(detect_net_iface "$2")
+            case "$_iface" in
+                wlan*)
+                    if command -v svc >/dev/null 2>&1; then
+                        svc wifi disable >/dev/null 2>&1
+                        sleep 1
+                        svc wifi enable >/dev/null 2>&1
+                        printf 'Wi-Fi refreshed (%s): new default_qdisc attached on reconnect\n' "$_iface"
+                        return 0
+                    fi
+                    ;;
+            esac
+            if command -v ip >/dev/null 2>&1; then
+                ip link set dev "$_iface" down 2>/dev/null && sleep 1 && ip link set dev "$_iface" up 2>/dev/null || {
+                    printf 'Failed to cycle interface %s\n' "$_iface" >&2
+                    return 1
+                }
+                printf 'Interface %s refreshed\n' "$_iface"
+            else
+                printf 'ip binary not found; cannot cycle %s\n' "$_iface" >&2
+                return 1
+            fi
+            ;;
+        *)
+            printf 'Usage: e404 net [status|tcp <algo>|qdisc <fq_codel|cake|fq> [iface]|reset [iface]]\n' >&2
+            return 1
+            ;;
+    esac
 }
 
 handle_fc() {
@@ -507,21 +1009,36 @@ render_fetch() {
 
     TCP_CC=$(read_val /proc/sys/net/ipv4/tcp_congestion_control)
     [ -z "$TCP_CC" ] && TCP_CC="N/A"
+    NET_QD=$(read_val /proc/sys/net/core/default_qdisc)
+    QD_STR=""
+    [ -n "$NET_QD" ] && QD_STR=" | Qdisc=${NET_QD}"
     MGLRU=$(read_val /sys/kernel/mm/lru_gen/enabled)
     [ -z "$MGLRU" ] && MGLRU="N/A"
     IO_SCHED=$(extract_comp_algo /sys/block/sda/queue/scheduler)
     [ -z "$IO_SCHED" ] && IO_SCHED=$(read_val /sys/block/sda/queue/scheduler | sed -n 's/.*\[\([^]]*\)\].*/\1/p')
+    UFS_DIR=$(find_ufs_dir 2>/dev/null)
+    WB_STATE=""
+    [ -n "$UFS_DIR" ] && WB_RAW=$(read_val "$UFS_DIR/wb_on") && [ -n "$WB_RAW" ] && WB_STATE=" (WB=${WB_RAW})"
     A_IDLER=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adreno_idler_active)
     ABOOST=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adrenoboost)
     GPU_EXT=""
     [ -n "$A_IDLER" ] && GPU_EXT="${GPU_EXT} | Idler=${A_IDLER}"
     [ -n "$ABOOST" ] && GPU_EXT="${GPU_EXT} | ABoost=${ABOOST}"
     IO_STR=""
-    [ -n "$IO_SCHED" ] && IO_STR=" | IO=${IO_SCHED}"
+    [ -n "$IO_SCHED" ] && IO_STR=" | IO=${IO_SCHED}${WB_STATE}"
+    HZ_STR=""
+    if config_gz_is_real; then
+        HZ_VAL=$(zcat /proc/config.gz 2>/dev/null | sed -n 's/^CONFIG_HZ=\([0-9]*\)$/\1/p')
+        [ -n "$HZ_VAL" ] && HZ_STR=" | HZ=${HZ_VAL}"
+    fi
+    _sdir=$(chgstop_dir)
+    CHG_LIM=$(read_val "$_sdir/e404_chgstop.limit")
+    CHG_LIM_STR=""
+    [ -n "$CHG_LIM" ] && CHG_LIM_STR=" | Stop=${CHG_LIM}%"
 
     printf '%s\n' \
         "" \
-        "${Y}  ____  _  _    ___   _  _   ${N} ${C}E404 KERNEL FETCH (R6)${N}" \
+        "${Y}  ____  _  _    ___   _  _   ${N} ${C}E404 KERNEL FETCH (R7)${N}" \
         "${Y}"' | ___|| || |  / _ \ | || |  '"${N} ${W}Credit  :${N} ${G}Dalu Raziq Hidayatullah${N}" \
         "${Y}"' |  _| | || |_| | | || || |_ '"${N} ${W}Device  :${N} ${MODEL} (${CODENAME})" \
         "${Y}"' | |___|__   _| |_| ||__   _|'"${N} ${W}OS      :${N} Android ${ANDROID_VER:-N/A} | ${W}Kernel:${N} ${KERNEL_VER}" \
@@ -535,8 +1052,8 @@ render_fetch() {
         "  ${W}Battery  :${N} ${BAT_CAP:-?}% (${BAT_STATUS:-?}, ${BAT_HEALTH:-?}) ${BAT_TEMP} | ${BAT_VOLT} | ${BAT_CURR} mA"
     [ -n "$BAT_LIFE" ] && printf '%s\n' "  ${W}Bat Cap  :${N} ${BAT_LIFE}"
     printf '%s\n' \
-        "  ${W}Charging :${N} ${CHG_STR}" \
-        "  ${W}Tuning   :${N} TCP=${TCP_CC}${IO_STR} | FastChg=${FC_STR} | MGLRU=${MGLRU}" \
+        "  ${W}Charging :${N} ${CHG_STR}${CHG_LIM_STR}" \
+        "  ${W}Tuning   :${N} TCP=${TCP_CC}${QD_STR}${IO_STR}${HZ_STR} | FastChg=${FC_STR} | MGLRU=${MGLRU}" \
         "${C} ═════════════════════════════════════════════════════════════${N}"
     [ "$E404_ROOT_MISSING" = "1" ] && printf '%s\n' "  ${Y}[!] Root not granted for Termux: grant in ReSukiSU or run 'su -c e404'${N}"
     [ -n "$WATCH_HINT" ] && printf '%s\n' "  ${C}${WATCH_HINT}${N}"
@@ -595,6 +1112,8 @@ render_ram() {
     PG_CLUSTER=$(read_val /proc/sys/vm/page-cluster)
     MGLRU=$(read_val /sys/kernel/mm/lru_gen/enabled)
     [ -z "$MGLRU" ] && MGLRU="N/A"
+    THP=$(extract_comp_algo /sys/kernel/mm/transparent_hugepage/enabled)
+    [ -z "$THP" ] && THP="N/A"
 
     RAM_BAR=$(make_bar "$USED_MB" "$TOT_MB")
     SW_BAR=$(make_bar "$SW_USED_MB" "$SW_TOT_MB")
@@ -610,7 +1129,7 @@ render_ram() {
         "  ${W}Swap (ZRAM)  :${N} ${SW_USED_MB} / ${SW_TOT_MB} MB used ${SW_BAR} (Free: ${SW_FREE_MB} MB)" \
         "  ${W}ZRAM Detail  :${N} Algo=${Z_ALGO} | Orig=${Z_ORIG_MB} MB -> Compr=${Z_COMPR_MB} MB (Mem=${Z_MEM_MB} MB, Ratio=${Z_RATIO})" \
         "  ${W}ION Pool     :${N} ${ION_STR}" \
-        "  ${W}VM Tuning    :${N} swappiness=${SWAPPINESS:-?} | page-cluster=${PG_CLUSTER:-?} | MGLRU=${MGLRU}" \
+        "  ${W}VM Tuning    :${N} swappiness=${SWAPPINESS:-?} | page-cluster=${PG_CLUSTER:-?} | MGLRU=${MGLRU} | THP=${THP}" \
         "${C} ═══════════════════════════════════════════════════════════${N}"
     [ -n "$WATCH_HINT" ] && printf '%s\n' "  ${C}${WATCH_HINT}${N}"
     printf '\n'
@@ -667,7 +1186,7 @@ handle_profile() {
         cur_idler=$(read_val "$idler_node")
         if [ "$cur_fas" = "0" ] || [ "$cur_fp" = "0" ]; then
             prof="battery"
-        elif [ "$cur_fas" = "1" ] && { [ "$cur_fp" = "2" ] || { [ "$cur_ov" = "2" ] && [ "$cur_gm" = "1" ]; }; }; then
+        elif [ "$cur_fas" = "1" ] && [ "$cur_fp" = "2" ]; then
             prof="performance"
         elif [ "$cur_fas" = "1" ]; then
             prof="balanced"
@@ -691,7 +1210,9 @@ handle_profile() {
             [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "0" "KGSL Skip Zeroing"
             [ -e "$gpu_idle" ] && write_node "$gpu_idle" "50" "GPU Idle Timer"
             set_io_sched "mq-deadline"
-            printf 'Profile applied: Battery (FAS=Battery, Idler=1, ABoost=0, GPU idle=50ms)\n'
+            _udir=$(find_ufs_dir 2>/dev/null)
+            [ -n "$_udir" ] && [ -w "$_udir/wb_on" ] && printf '0\n' > "$_udir/wb_on" 2>/dev/null || true
+            printf 'Profile applied: Battery (FAS=Battery, Idler=1, ABoost=0, IO=mq-deadline)\n'
             ;;
         balanced|bal)
             write_node "$fas_node" "1" "FAS Boost" || return 1
@@ -704,7 +1225,9 @@ handle_profile() {
             [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "0" "KGSL Skip Zeroing"
             [ -e "$gpu_idle" ] && write_node "$gpu_idle" "80" "GPU Idle Timer"
             set_io_sched "kyber"
-            printf 'Profile applied: Balanced (FAS=Balanced, Idler=1, ABoost=0, IO=kyber)\n'
+            _udir=$(find_ufs_dir 2>/dev/null)
+            [ -n "$_udir" ] && [ -w "$_udir/wb_on" ] && printf '1\n' > "$_udir/wb_on" 2>/dev/null || true
+            printf 'Profile applied: Balanced (FAS=Balanced, Idler=1, ABoost=0, IO=kyber, WB=1)\n'
             ;;
         performance|perf|gaming|game)
             write_node "$fas_node" "1" "FAS Boost" || return 1
@@ -714,13 +1237,254 @@ handle_profile() {
             write_node "$am_node" "1" "Touch Active Mode" || return 1
             [ -e "$idler_node" ] && write_node "$idler_node" "N" "Adreno Idler"
             [ -e "$boost_node" ] && write_node "$boost_node" "2" "AdrenoBoost"
-            [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "1" "KGSL Skip Zeroing"
+            [ -e "$kgsl_zero" ] && write_node "$kgsl_zero" "0" "KGSL Skip Zeroing"
             [ -e "$gpu_idle" ] && write_node "$gpu_idle" "120" "GPU Idle Timer"
             set_io_sched "kyber"
-            printf 'Profile applied: Performance/Gaming (FAS=Gaming, ABoost=2, Touch=1, IO=kyber)\n'
+            _udir=$(find_ufs_dir 2>/dev/null)
+            [ -n "$_udir" ] && [ -w "$_udir/wb_on" ] && printf '1\n' > "$_udir/wb_on" 2>/dev/null || true
+            printf 'Profile applied: Performance/Gaming (FAS=Gaming, ABoost=2, Touch=1, IO=kyber, WB=1)\n'
             ;;
         *)
             printf 'Unknown profile: %s (use battery, balanced, or performance)\n' "$1" >&2
+            return 1
+            ;;
+    esac
+}
+
+snap_cpu_freq_khz() {
+    _val="$1"
+    _avail="$2"
+    case "$_val" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    [ "$_val" -lt 10000 ] 2>/dev/null && _val=$((_val * 1000))
+    [ -z "$_avail" ] && { printf '%s' "$_val"; return 0; }
+    _best=""
+    _best_diff=99999999
+    for _f in $_avail; do
+        case "$_f" in ''|*[!0-9]*) continue ;; esac
+        if [ "$_f" -ge "$_val" ]; then _d=$((_f - _val)); else _d=$((_val - _f)); fi
+        if [ "$_d" -lt "$_best_diff" ]; then
+            _best_diff="$_d"
+            _best="$_f"
+        fi
+    done
+    [ -n "$_best" ] && printf '%s' "$_best" || printf '%s' "$_val"
+}
+
+write_msm_perf_cluster() {
+    _pol="$1"
+    _min_v="$2"
+    _max_v="$3"
+    _mp_dir="/sys/module/msm_performance/parameters"
+    [ -d "$_mp_dir" ] || return 0
+    case "$_pol" in
+        0) _cpus="0 1 2 3" ;;
+        4) _cpus="4 5 6" ;;
+        7) _cpus="7" ;;
+        *) return 0 ;;
+    esac
+    _min_pairs=""
+    _max_pairs=""
+    for _c in $_cpus; do
+        _min_pairs="${_min_pairs:+$_min_pairs }${_c}:${_min_v}"
+        _max_pairs="${_max_pairs:+$_max_pairs }${_c}:${_max_v}"
+    done
+    [ -w "$_mp_dir/cpu_min_freq" ] && printf '%s' "$_min_pairs" > "$_mp_dir/cpu_min_freq" 2>/dev/null || true
+    [ -w "$_mp_dir/cpu_max_freq" ] && printf '%s' "$_max_pairs" > "$_mp_dir/cpu_max_freq" 2>/dev/null || true
+}
+
+set_cpu_cluster_clocks() {
+    _pol="$1"
+    _arg1="$2"
+    _arg2="$3"
+    case "$_pol" in
+        0|4|7) ;;
+        *)
+            printf 'Invalid CPU policy: %s (use 0, 4, or 7)\n' "$_pol" >&2
+            return 1
+            ;;
+    esac
+    _pdir="/sys/devices/system/cpu/cpufreq/policy${_pol}"
+    [ -d "$_pdir" ] || { printf 'CPU policy%s not found\n' "$_pol" >&2; return 1; }
+
+    _avail=$(read_val "$_pdir/scaling_available_frequencies")
+    _hw_min=$(read_val "$_pdir/cpuinfo_min_freq")
+    _hw_max=$(read_val "$_pdir/cpuinfo_max_freq")
+    [ -z "$_hw_min" ] && _hw_min=$(printf '%s\n' $_avail | grep -E '^[0-9]+$' | sort -n | head -n 1)
+    [ -z "$_hw_max" ] && _hw_max=$(printf '%s\n' $_avail | grep -E '^[0-9]+$' | sort -nr | head -n 1)
+
+    case "$_arg1" in
+        auto|default|reset)
+            write_node "$_pdir/scaling_max_freq" "$_hw_max" "CPU$_pol max" || return 1
+            write_node "$_pdir/scaling_min_freq" "$_hw_min" "CPU$_pol min" || return 1
+            write_node "$_pdir/scaling_max_freq" "$_hw_max" "CPU$_pol max" || return 1
+            write_msm_perf_cluster "$_pol" 0 4294967295
+            printf 'CPU policy%s reset to auto: %s - %s MHz\n' "$_pol" "$((_hw_min / 1000))" "$((_hw_max / 1000))"
+            return 0
+            ;;
+    esac
+
+    [ -n "$_arg1" ] && [ -n "$_arg2" ] || {
+        printf 'Usage: e404 clock cpu <0|4|7> <min_khz|auto> [max_khz]\n' >&2
+        return 1
+    }
+    _t_min=$(snap_cpu_freq_khz "$_arg1" "$_avail") || { printf 'Invalid min freq: %s\n' "$_arg1" >&2; return 1; }
+    _t_max=$(snap_cpu_freq_khz "$_arg2" "$_avail") || { printf 'Invalid max freq: %s\n' "$_arg2" >&2; return 1; }
+    if [ "$_t_min" -gt "$_t_max" ]; then
+        _tmp="$_t_min"
+        _t_min="$_t_max"
+        _t_max="$_tmp"
+    fi
+    write_node "$_pdir/scaling_max_freq" "$_hw_max" "CPU$_pol max" || return 1
+    write_node "$_pdir/scaling_min_freq" "$_t_min" "CPU$_pol min" || return 1
+    write_node "$_pdir/scaling_max_freq" "$_t_max" "CPU$_pol max" || return 1
+    write_msm_perf_cluster "$_pol" "$_t_min" "$_t_max"
+    printf 'CPU policy%s clocks: %s - %s MHz (%s - %s kHz)\n' \
+        "$_pol" "$((_t_min / 1000))" "$((_t_max / 1000))" "$_t_min" "$_t_max"
+}
+
+match_gpu_freq_idx() {
+    _target="$1"
+    _list="$2"
+    case "$_target" in ''|*[!0-9]*) return 1 ;; esac
+    [ "$_target" -gt 10000 ] 2>/dev/null && _target=$((_target / 1000000))
+    _best_i=0
+    _best_d=999999
+    _idx=0
+    for _f in $_list; do
+        [ "$_f" -le 0 ] 2>/dev/null && continue
+        _fmhz="$_f"
+        [ "$_fmhz" -gt 10000 ] 2>/dev/null && _fmhz=$((_fmhz / 1000000))
+        if [ "$_fmhz" -ge "$_target" ]; then _d=$((_fmhz - _target)); else _d=$((_target - _fmhz)); fi
+        if [ "$_d" -lt "$_best_d" ]; then
+            _best_d="$_d"
+            _best_i="$_idx"
+        fi
+        _idx=$((_idx + 1))
+    done
+    printf '%s' "$_best_i"
+}
+
+set_gpu_clocks() {
+    _gdir="/sys/class/kgsl/kgsl-3d0"
+    [ -d "$_gdir" ] || { printf 'KGSL GPU sysfs not found\n' >&2; return 1; }
+    _hz_raw=$(read_val "$_gdir/gpu_available_frequencies")
+    _hz_clean=""
+    _count=0
+    _top_hz=0
+    _bot_hz=0
+    for _f in $_hz_raw; do
+        case "$_f" in ''|*[!0-9]*) continue ;; esac
+        [ "$_f" -le 0 ] && continue
+        [ "$_count" -eq 0 ] && _top_hz="$_f"
+        _bot_hz="$_f"
+        _hz_clean="${_hz_clean:+$_hz_clean }$_f"
+        _count=$((_count + 1))
+    done
+    if [ "$_count" -eq 0 ]; then
+        _mhz_raw=$(read_val "$_gdir/freq_table_mhz")
+        for _f in $_mhz_raw; do
+            case "$_f" in ''|*[!0-9]*) continue ;; esac
+            [ "$_f" -le 0 ] && continue
+            _fhz=$((_f * 1000000))
+            [ "$_count" -eq 0 ] && _top_hz="$_fhz"
+            _bot_hz="$_fhz"
+            _hz_clean="${_hz_clean:+$_hz_clean }$_fhz"
+            _count=$((_count + 1))
+        done
+    fi
+    [ "$_count" -gt 0 ] || { printf 'GPU frequency table empty\n' >&2; return 1; }
+
+    case "$1" in
+        auto|default|reset)
+            _max_idx=0
+            _min_idx=$((_count - 1))
+            ;;
+        *)
+            [ -n "$1" ] && [ -n "$2" ] || {
+                printf 'Usage: e404 clock gpu <min_mhz|auto> [max_mhz]\n' >&2
+                return 1
+            }
+            _min_idx=$(match_gpu_freq_idx "$1" "$_hz_clean") || { printf 'Invalid GPU min freq: %s\n' "$1" >&2; return 1; }
+            _max_idx=$(match_gpu_freq_idx "$2" "$_hz_clean") || { printf 'Invalid GPU max freq: %s\n' "$2" >&2; return 1; }
+            # Remember index 0 is fastest frequency in KGSL
+            if [ "$_max_idx" -gt "$_min_idx" ]; then
+                _tmp="$_max_idx"
+                _max_idx="$_min_idx"
+                _min_idx="$_tmp"
+            fi
+            ;;
+    esac
+
+    _sel_max_hz=""
+    _sel_min_hz=""
+    _i=0
+    for _f in $_hz_clean; do
+        [ "$_i" -eq "$_max_idx" ] && _sel_max_hz="$_f"
+        [ "$_i" -eq "$_min_idx" ] && _sel_min_hz="$_f"
+        _i=$((_i + 1))
+    done
+
+    _top_mhz=$((_top_hz / 1000000))
+    write_node "$_gdir/max_pwrlevel" "0" "GPU max_pwrlevel unlock" || return 1
+    [ -w "$_gdir/max_clock_mhz" ] && printf '%s' "$_top_mhz" > "$_gdir/max_clock_mhz" 2>/dev/null || true
+    write_node "$_gdir/min_pwrlevel" "$((_count - 1))" "GPU min_pwrlevel unlock" || return 1
+    write_node "$_gdir/max_pwrlevel" "$_max_idx" "GPU max_pwrlevel" || return 1
+    [ -w "$_gdir/max_clock_mhz" ] && printf '%s' "$((_sel_max_hz / 1000000))" > "$_gdir/max_clock_mhz" 2>/dev/null || true
+    write_node "$_gdir/min_pwrlevel" "$_min_idx" "GPU min_pwrlevel" || return 1
+    [ -w "$_gdir/devfreq/max_freq" ] && printf '%s' "$_top_hz" > "$_gdir/devfreq/max_freq" 2>/dev/null || true
+    [ -w "$_gdir/devfreq/min_freq" ] && printf '%s' "$_sel_min_hz" > "$_gdir/devfreq/min_freq" 2>/dev/null || true
+    [ -w "$_gdir/devfreq/max_freq" ] && printf '%s' "$_sel_max_hz" > "$_gdir/devfreq/max_freq" 2>/dev/null || true
+
+    printf 'GPU Adreno 640 clocks: %s - %s MHz\n' "$((_sel_min_hz / 1000000))" "$((_sel_max_hz / 1000000))"
+}
+
+print_clock_status() {
+    for _p in 0 4 7; do
+        _pdir="/sys/devices/system/cpu/cpufreq/policy${_p}"
+        if [ -d "$_pdir" ]; then
+            _mn=$(read_val "$_pdir/scaling_min_freq")
+            _mx=$(read_val "$_pdir/scaling_max_freq")
+            _cr=$(read_val "$_pdir/scaling_cur_freq")
+            printf 'CPU policy%s : cur=%s MHz | range=%s - %s MHz\n' \
+                "$_p" "${_cr:+$((_cr / 1000))}" "${_mn:+$((_mn / 1000))}" "${_mx:+$((_mx / 1000))}"
+        fi
+    done
+    _gdir="/sys/class/kgsl/kgsl-3d0"
+    if [ -d "$_gdir" ]; then
+        _gmin=$(read_val "$_gdir/min_clock_mhz")
+        _gmax=$(read_val "$_gdir/max_clock_mhz")
+        _gcur=$(read_val "$_gdir/clock_mhz")
+        printf 'GPU Adreno : cur=%s MHz | range=%s - %s MHz\n' "${_gcur:-?}" "${_gmin:-?}" "${_gmax:-?}"
+    fi
+}
+
+handle_clock() {
+    case "$1" in
+        ""|status)
+            print_clock_status
+            ;;
+        cpu)
+            set_cpu_cluster_clocks "$2" "$3" "$4"
+            ;;
+        gpu)
+            set_gpu_clocks "$2" "$3"
+            ;;
+        reset|auto|default)
+            set_cpu_cluster_clocks 0 auto || return 1
+            set_cpu_cluster_clocks 4 auto || return 1
+            set_cpu_cluster_clocks 7 auto || return 1
+            set_gpu_clocks auto || return 1
+            ;;
+        set)
+            set_cpu_cluster_clocks 0 "$2" "$3" || return 1
+            set_cpu_cluster_clocks 4 "$4" "$5" || return 1
+            set_cpu_cluster_clocks 7 "$6" "$7" || return 1
+            set_gpu_clocks "$8" "$9" || return 1
+            ;;
+        *)
+            printf 'Usage: e404 clock [status | cpu <0|4|7> <min|auto> [max] | gpu <min_mhz|auto> [max_mhz] | set <8 args> | reset]\n' >&2
             return 1
             ;;
     esac
@@ -744,20 +1508,37 @@ handle_check() {
     A_IDLER=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adreno_idler_active)
     FAS_PROF=$(read_val /sys/module/fas/parameters/fas_profile)
     FC_EN=$(read_val /sys/kernel/fast_charge/force_fast_charge)
+    THP_EN=$(extract_comp_algo /sys/kernel/mm/transparent_hugepage/enabled)
+    _hbm_n=$(find_hbm_node 2>/dev/null)
+    HBM_VAL=$([ -n "$_hbm_n" ] && read_val "$_hbm_n" || echo "N/A")
+    _kdir="/sys/module/msm_kcal_compat/parameters"
+    KCAL_RGB="N/A"
+    [ -r "$_kdir/kcal_red" ] && KCAL_RGB="$(read_val "$_kdir/kcal_red")/$(read_val "$_kdir/kcal_green")/$(read_val "$_kdir/kcal_blue")"
+    _udir=$(find_ufs_dir 2>/dev/null)
+    WB_INFO="N/A"
+    [ -n "$_udir" ] && WB_INFO="on=$(read_val "$_udir/wb_on") avail=$(read_val "$_udir/wb_avail_buf") life=$(read_val "$_udir/wb_life_time_est")"
+    _sdir=$(chgstop_dir)
+    CHG_LIM=$(read_val "$_sdir/e404_chgstop.limit")
+    TCP_CC=$(read_val /proc/sys/net/ipv4/tcp_congestion_control)
+    DEF_QD=$(read_val /proc/sys/net/core/default_qdisc)
+    CAKE_STAT=$(qdisc_is_builtin cake)
 
     printf '%s\n' \
         "" \
         "${C} ╔═════════════════════════════════════════════════════════╗${N}" \
-        "${C} ║${N}  ${W}E404 SYSTEM & STEALTH DIAGNOSTICS${N}                      ${C}║${N}" \
+        "${C} ║${N}  ${W}E404 R7 SYSTEM & STEALTH DIAGNOSTICS${N}                   ${C}║${N}" \
         "${C} ╚═════════════════════════════════════════════════════════╝${N}" \
         "  ${W}Kernel    :${N} $(uname -r)" \
         "  ${W}SELinux   :${N} ${SE_STATE} | unpriv_bpf_disabled=${BPF_UNPRIV:-N/A}" \
-        "  ${W}MGLRU     :${N} enabled=${MGLRU_EN:-N/A} min_ttl=${MGLRU_TTL:-N/A}ms" \
+        "  ${W}Network   :${N} TCP=${TCP_CC:-N/A} | Qdisc=${DEF_QD:-N/A} | SCH_CAKE=${CAKE_STAT}" \
+        "  ${W}MGLRU/THP :${N} mglru=${MGLRU_EN:-N/A} (ttl=${MGLRU_TTL:-N/A}ms) | thp=${THP_EN:-N/A}" \
         "  ${W}PSI Mem   :${N} ${PSI_MEM:-N/A}" \
         "  ${W}ZRAM      :${N} ${ZRAM_ALG:-N/A} (writeback=${ZRAM_BD:-none})" \
         "  ${W}UFS sda   :${N} ${IO_SCHED:-N/A} | ra=${IO_RA:-N/A}KB | rot=${IO_ROT:-N/A}" \
+        "  ${W}UFS 3.1 WB:${N} ${WB_INFO}" \
+        "  ${W}Display   :${N} HBM=${HBM_VAL:-N/A} | KCAL=${KCAL_RGB}" \
         "  ${W}CPU / GPU :${N} FAS_prof=${FAS_PROF:-N/A} | AdrenoIdler=${A_IDLER:-N/A} | ABoost=${ABOOST:-N/A}" \
-        "  ${W}TurboChg  :${N} force_fast_charge=${FC_EN:-N/A} (7A/33W+)" \
+        "  ${W}TurboChg  :${N} force_fast_charge=${FC_EN:-N/A} (7A/33W+) | chgstop=${CHG_LIM:-Off}" \
         "${C} ═══════════════════════════════════════════════════════════${N}" \
         ""
 }
@@ -776,10 +1557,18 @@ case "$1" in
     -w|--watch|watch) watch_loop ;;
     ram) handle_ram "$2" ;;
     profile|prof) handle_profile "$2" ;;
+    clock|clk|freq) shift; handle_clock "$@" ;;
     fc) handle_fc "$2" ;;
+    hbm) handle_hbm "$2" ;;
+    kcal) handle_kcal "$2" "$3" "$4" ;;
+    chgstop|charge) handle_chgstop "$2" ;;
+    wb) handle_wb "$2" ;;
+    net) handle_net "$2" "$3" "$4" ;;
+    cake) handle_cake "$2" "$3" ;;
     fas) handle_fas "$2" ;;
     game) handle_game "$2" ;;
     check|status) handle_check ;;
+    __chgloop) run_chgloop ;;
     -h|--help|help) show_usage ;;
     *)
         printf 'Unknown option: %s\n' "$1" >&2

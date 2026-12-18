@@ -23,8 +23,7 @@
 static inline bool susfs_is_hidden_sus_map_file(struct file *file)
 {
 #ifdef CONFIG_KSU_SUSFS_SUS_MAP
-	if (file && unlikely(file_inode(file)->i_state & INODE_STATE_SUS_MAP) &&
-	    likely(susfs_is_current_proc_umounted_app()))
+	if (file && SUSFS_IS_INODE_SUS_MAP(file_inode(file)))
 		return true;
 #endif
 	return false;

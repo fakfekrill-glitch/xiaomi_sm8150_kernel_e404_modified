@@ -153,4 +153,10 @@ struct ufs_dev_fix {
  */
 #define UFS_DEVICE_QUIRK_WAIT_AFTER_REF_CLK_UNGATE	(1 << 10)
 
+/*
+ * Enable extended UFS features probing (e.g. WriteBooster) even on devices
+ * whose reported spec version requires quirk override.
+ */
+#define UFS_DEVICE_QUIRK_SUPPORT_EXTENDED_FEATURES	(1 << 11)
+
 #endif /* UFS_QUIRKS_H_ */

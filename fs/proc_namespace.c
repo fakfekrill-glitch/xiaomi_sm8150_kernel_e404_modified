@@ -13,13 +13,18 @@
 #include <linux/fs_struct.h>
 #include <linux/sched/task.h>
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
-#include <linux/susfs.h>
-#endif
+#include <linux/susfs_def.h>
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 
 #include "proc/internal.h" /* only for get_proc_task() in ->open() */
 
 #include "pnode.h"
 #include "internal.h"
+
+#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
+extern struct static_key_false susfs_is_hide_sus_mnts_for_non_su_procs_enabled;
+extern bool susfs_is_current_ksu_domain(void);
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 
 static unsigned mounts_poll(struct file *file, poll_table *wait)
 {
@@ -100,9 +105,8 @@ static void show_type(struct seq_file *m, struct super_block *sb)
 static inline bool susfs_should_hide_mnt(const struct mount *r)
 {
 #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
-	if (unlikely(r->mnt_id >= DEFAULT_SUS_MNT_ID) &&
-	    (READ_ONCE(susfs_hide_sus_mnts_for_non_su_procs) ||
-	     susfs_is_current_proc_umounted()))
+	if (unlikely(r->mnt_id >= DEFAULT_KSU_MNT_ID) &&
+	    static_branch_likely(&susfs_is_hide_sus_mnts_for_non_su_procs_enabled))
 		return !susfs_is_current_ksu_domain();
 #endif
 	return false;

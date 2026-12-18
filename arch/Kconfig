@@ -1173,6 +1173,12 @@ config ARCH_USE_MEMREMAP_PROT
 config ARCH_HAS_RELR
 	bool
 
+config HAVE_RSEQ
+	bool
+	help
+	  This symbol should be selected by an architecture if it
+	  supports an implementation of restartable sequences.
+
 config RELR
 	bool "Use RELR relocation packing"
 	depends on ARCH_HAS_RELR && TOOLS_SUPPORT_RELR

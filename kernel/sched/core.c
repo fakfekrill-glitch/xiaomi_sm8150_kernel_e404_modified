@@ -10,6 +10,7 @@
 #include <linux/nospec.h>
 
 #include <linux/kcov.h>
+#include <linux/rseq.h>
 #include <linux/delay.h>
 #include <linux/scs.h>
 
@@ -2113,6 +2114,7 @@ void set_task_cpu(struct task_struct *p, unsigned int new_cpu)
 			p->sched_class->migrate_task_rq(p, new_cpu);
 		p->se.nr_migrations++;
 		perf_event_task_migrate(p);
+		rseq_migrate(p);
 	}
 
 	__set_task_cpu(p, new_cpu);
@@ -3836,6 +3838,7 @@ prepare_task_switch(struct rq *rq, struct task_struct *prev,
 	fire_sched_out_preempt_notifiers(prev, next);
 	prepare_task(next);
 	prepare_arch_switch(next);
+	rseq_preempt(prev);
 }
 
 /**

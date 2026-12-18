@@ -64,7 +64,7 @@ static u64 suspend_time;
 static u64 suspend_start;
 static unsigned long acc_total, acc_relative_busy;
 
-static bool adreno_idler_active __read_mostly = true;
+static bool adreno_idler_active __read_mostly = false;
 module_param(adreno_idler_active, bool, 0644);
 static unsigned int adreno_idler_downdifferential __read_mostly = 20;
 module_param(adreno_idler_downdifferential, uint, 0644);
@@ -72,7 +72,7 @@ static unsigned int adreno_idler_idlewait __read_mostly = 20;
 module_param(adreno_idler_idlewait, uint, 0644);
 static unsigned int adreno_idler_idleworkload __read_mostly = 4000;
 module_param(adreno_idler_idleworkload, uint, 0644);
-static unsigned int adrenoboost __read_mostly = 0;
+static unsigned int adrenoboost __read_mostly = 2;
 module_param(adrenoboost, uint, 0644);
 static unsigned int idlecount;
 

@@ -499,6 +499,12 @@ static int ufshcd_config_vreg(struct device *dev,
 		struct ufs_vreg *vreg, bool on);
 static int ufshcd_enable_vreg(struct device *dev, struct ufs_vreg *vreg);
 static int ufshcd_disable_vreg(struct device *dev, struct ufs_vreg *vreg);
+static int ufshcd_wb_ctrl(struct ufs_hba *hba, bool enable);
+static int ufshcd_wb_buf_flush_enable(struct ufs_hba *hba);
+static int ufshcd_wb_buf_flush_disable(struct ufs_hba *hba);
+static int ufshcd_wb_toggle_flush_during_h8(struct ufs_hba *hba, bool set);
+static inline void ufshcd_wb_toggle_flush(struct ufs_hba *hba, bool enable);
+static bool ufshcd_wb_need_flush(struct ufs_hba *hba);
 
 #if IS_ENABLED(CONFIG_DEVFREQ_GOV_SIMPLE_ONDEMAND)
 static struct devfreq_simple_ondemand_data ufshcd_ondemand_data = {
@@ -1838,8 +1844,7 @@ static int ufshcd_devfreq_scale(struct ufs_hba *hba, bool scale_up)
 	    hba->hibern8_on_idle.is_enabled) {
 		ret = ufshcd_uic_hibern8_enter(hba);
 		if (ret)
-			/* link will be bad state so no need to scale_up_gear */
-			return ret;
+			goto clk_scaling_unprepare;
 		ufshcd_custom_cmd_log(hba, "Hibern8-entered");
 	}
 
@@ -1852,8 +1857,7 @@ static int ufshcd_devfreq_scale(struct ufs_hba *hba, bool scale_up)
 	    hba->hibern8_on_idle.is_enabled) {
 		ret = ufshcd_uic_hibern8_exit(hba);
 		if (ret)
-			/* link will be bad state so no need to scale_up_gear */
-			return ret;
+			goto clk_scaling_unprepare;
 		ufshcd_custom_cmd_log(hba, "Hibern8-Exited");
 	}
 
@@ -1877,7 +1881,10 @@ static int ufshcd_devfreq_scale(struct ufs_hba *hba, bool scale_up)
 				hba->clk_gating.delay_ms_pwr_save;
 	}
 
-	goto clk_scaling_unprepare;
+	ufshcd_clock_scaling_unprepare(hba);
+	/* Toggle WriteBooster outside hba->lock write section to avoid self-deadlock */
+	ufshcd_wb_ctrl(hba, scale_up);
+	goto out;
 
 scale_up_gear:
 	if (!scale_up)
@@ -4165,44 +4172,12 @@ static inline void ufshcd_init_query(struct ufs_hba *hba,
 	ufshcd_update_query_stats(hba, opcode, idn);
 }
 
-static int ufshcd_query_flag_retry(struct ufs_hba *hba,
-	enum query_opcode opcode, enum flag_idn idn, bool *flag_res)
-{
-	int ret;
-	int retries;
-
-	for (retries = 0; retries < QUERY_REQ_RETRIES; retries++) {
-		ret = ufshcd_query_flag(hba, opcode, idn, flag_res);
-		if (ret)
-			dev_dbg(hba->dev,
-				"%s: failed with error %d, retries %d\n",
-				__func__, ret, retries);
-		else
-			break;
-	}
-
-	if (ret)
-		dev_err(hba->dev,
-			"%s: query attribute, opcode %d, idn %d, failed with error %d after %d retires\n",
-			__func__, opcode, idn, ret, retries);
-	return ret;
-}
-
-/**
- * ufshcd_query_flag() - API function for sending flag query requests
- * hba: per-adapter instance
- * query_opcode: flag query to perform
- * idn: flag idn to access
- * flag_res: the flag value after the query request completes
- *
- * Returns 0 for success, non-zero in case of failure
- */
-int ufshcd_query_flag(struct ufs_hba *hba, enum query_opcode opcode,
-			enum flag_idn idn, bool *flag_res)
+static int ufshcd_query_flag_idx(struct ufs_hba *hba, enum query_opcode opcode,
+			enum flag_idn idn, u8 index, bool *flag_res)
 {
 	struct ufs_query_req *request = NULL;
 	struct ufs_query_res *response = NULL;
-	int err, index = 0, selector = 0;
+	int err, selector = 0;
 	int timeout = QUERY_REQ_TIMEOUT;
 
 	BUG_ON(!hba);
@@ -4253,6 +4228,50 @@ out_unlock:
 	mutex_unlock(&hba->dev_cmd.lock);
 	ufshcd_release_all(hba);
 	return err;
+}
+
+static int ufshcd_query_flag_retry_idx(struct ufs_hba *hba,
+	enum query_opcode opcode, enum flag_idn idn, u8 index, bool *flag_res)
+{
+	int ret;
+	int retries;
+
+	for (retries = 0; retries < QUERY_REQ_RETRIES; retries++) {
+		ret = ufshcd_query_flag_idx(hba, opcode, idn, index, flag_res);
+		if (ret)
+			dev_dbg(hba->dev,
+				"%s: failed with error %d, retries %d\n",
+				__func__, ret, retries);
+		else
+			break;
+	}
+
+	if (ret)
+		dev_err(hba->dev,
+			"%s: query attribute, opcode %d, idn %d, failed with error %d after %d retires\n",
+			__func__, opcode, idn, ret, retries);
+	return ret;
+}
+
+static int ufshcd_query_flag_retry(struct ufs_hba *hba,
+	enum query_opcode opcode, enum flag_idn idn, bool *flag_res)
+{
+	return ufshcd_query_flag_retry_idx(hba, opcode, idn, 0, flag_res);
+}
+
+/**
+ * ufshcd_query_flag() - API function for sending flag query requests
+ * hba: per-adapter instance
+ * query_opcode: flag query to perform
+ * idn: flag idn to access
+ * flag_res: the flag value after the query request completes
+ *
+ * Returns 0 for success, non-zero in case of failure
+ */
+int ufshcd_query_flag(struct ufs_hba *hba, enum query_opcode opcode,
+			enum flag_idn idn, bool *flag_res)
+{
+	return ufshcd_query_flag_idx(hba, opcode, idn, 0, flag_res);
 }
 
 /**
@@ -8333,6 +8352,221 @@ out:
 	return ret;
 }
 
+static int ufshcd_wb_ctrl(struct ufs_hba *hba, bool enable)
+{
+	int ret;
+	u8 index;
+	enum query_opcode opcode;
+
+	if (!ufshcd_is_wb_allowed(hba))
+		return 0;
+
+	if (!(enable ^ hba->wb_enabled))
+		return 0;
+
+	opcode = enable ? UPIU_QUERY_OPCODE_SET_FLAG :
+			  UPIU_QUERY_OPCODE_CLEAR_FLAG;
+	index = ufshcd_wb_get_query_index(hba);
+	ret = ufshcd_query_flag_retry_idx(hba, opcode,
+					  QUERY_FLAG_IDN_WB_EN, index, NULL);
+	if (ret) {
+		dev_err(hba->dev, "%s write booster %s failed %d\n",
+			__func__, enable ? "enable" : "disable", ret);
+		return ret;
+	}
+
+	hba->wb_enabled = enable;
+	dev_dbg(hba->dev, "%s write booster %s %d\n",
+		__func__, enable ? "enable" : "disable", ret);
+	return ret;
+}
+
+static int ufshcd_wb_toggle_flush_during_h8(struct ufs_hba *hba, bool set)
+{
+	int val = set ? UPIU_QUERY_OPCODE_SET_FLAG :
+			UPIU_QUERY_OPCODE_CLEAR_FLAG;
+	u8 index = ufshcd_wb_get_query_index(hba);
+
+	return ufshcd_query_flag_retry_idx(hba, val,
+				QUERY_FLAG_IDN_WB_BUFF_FLUSH_DURING_HIBERN8,
+				index, NULL);
+}
+
+static int ufshcd_wb_buf_flush_enable(struct ufs_hba *hba)
+{
+	int ret;
+	u8 index;
+
+	if (!ufshcd_is_wb_allowed(hba) || hba->wb_buf_flush_enabled)
+		return 0;
+
+	index = ufshcd_wb_get_query_index(hba);
+	ret = ufshcd_query_flag_retry_idx(hba, UPIU_QUERY_OPCODE_SET_FLAG,
+					  QUERY_FLAG_IDN_WB_BUFF_FLUSH_EN,
+					  index, NULL);
+	if (ret)
+		dev_err(hba->dev, "%s WB - buf flush enable failed %d\n",
+			__func__, ret);
+	else
+		hba->wb_buf_flush_enabled = true;
+
+	return ret;
+}
+
+static int ufshcd_wb_buf_flush_disable(struct ufs_hba *hba)
+{
+	int ret;
+	u8 index;
+
+	if (!ufshcd_is_wb_allowed(hba) || !hba->wb_buf_flush_enabled)
+		return 0;
+
+	index = ufshcd_wb_get_query_index(hba);
+	ret = ufshcd_query_flag_retry_idx(hba, UPIU_QUERY_OPCODE_CLEAR_FLAG,
+					  QUERY_FLAG_IDN_WB_BUFF_FLUSH_EN,
+					  index, NULL);
+	if (ret)
+		dev_warn(hba->dev, "%s: WB - buf flush disable failed %d\n",
+			 __func__, ret);
+	else
+		hba->wb_buf_flush_enabled = false;
+
+	return ret;
+}
+
+static inline void ufshcd_wb_toggle_flush(struct ufs_hba *hba, bool enable)
+{
+	if (hba->quirks & UFSHCD_QUIRK_SKIP_MANUAL_WB_FLUSH_CTRL)
+		return;
+
+	if (enable)
+		ufshcd_wb_buf_flush_enable(hba);
+	else
+		ufshcd_wb_buf_flush_disable(hba);
+}
+
+static void ufshcd_wb_config(struct ufs_hba *hba)
+{
+	int ret;
+
+	if (!ufshcd_is_wb_allowed(hba))
+		return;
+
+	ret = ufshcd_wb_ctrl(hba, true);
+	if (ret) {
+		dev_err(hba->dev, "%s: Enable WB failed: %d, disabling WB\n",
+			__func__, ret);
+		hba->caps &= ~UFSHCD_CAP_WB_EN;
+		return;
+	}
+	dev_info(hba->dev, "%s: Write Booster Configured (type=%u, units=%u)\n",
+		 __func__, hba->dev_info.b_wb_buffer_type,
+		 hba->dev_info.d_wb_alloc_units);
+
+	ret = ufshcd_wb_toggle_flush_during_h8(hba, true);
+	if (ret)
+		dev_err(hba->dev, "%s: En WB flush during H8 failed: %d\n",
+			__func__, ret);
+	ufshcd_wb_toggle_flush(hba, true);
+}
+
+static bool ufshcd_wb_presrv_usrspc_keep_vcc_on(struct ufs_hba *hba,
+						u32 avail_buf)
+{
+	u32 cur_buf;
+	int ret;
+	u8 index;
+
+	index = ufshcd_wb_get_query_index(hba);
+	ret = ufshcd_query_attr_retry(hba, UPIU_QUERY_OPCODE_READ_ATTR,
+				      QUERY_ATTR_IDN_CURR_WB_BUFF_SIZE,
+				      index, 0, &cur_buf);
+	if (ret) {
+		dev_err(hba->dev, "%s dCurWriteBoosterBufferSize read failed %d\n",
+			__func__, ret);
+		return false;
+	}
+
+	if (!cur_buf)
+		return false;
+
+	return avail_buf < UFS_WB_BUF_REMAIN_PERCENT(40);
+}
+
+static bool ufshcd_wb_need_flush(struct ufs_hba *hba)
+{
+	int ret;
+	u32 avail_buf;
+	u8 index;
+
+	if (!ufshcd_is_wb_allowed(hba))
+		return false;
+
+	index = ufshcd_wb_get_query_index(hba);
+	ret = ufshcd_query_attr_retry(hba, UPIU_QUERY_OPCODE_READ_ATTR,
+				      QUERY_ATTR_IDN_AVAIL_WB_BUFF_SIZE,
+				      index, 0, &avail_buf);
+	if (ret) {
+		dev_warn(hba->dev, "%s dAvailableWriteBoosterBufferSize read failed %d\n",
+			 __func__, ret);
+		return false;
+	}
+
+	if (!hba->dev_info.b_presrv_uspc_en)
+		return avail_buf <= UFS_WB_BUF_REMAIN_PERCENT(10);
+
+	return ufshcd_wb_presrv_usrspc_keep_vcc_on(hba, avail_buf);
+}
+
+static void ufshcd_wb_probe(struct ufs_hba *hba)
+{
+	struct ufs_dev_info *dev_info = &hba->dev_info;
+	u8 lun;
+	__be32 d_lu_wb_buf_alloc = 0;
+
+	if (!ufshcd_is_wb_allowed(hba))
+		return;
+
+	if (!(dev_info->w_spec_version >= 0x310 ||
+	      dev_info->w_spec_version == 0x220 ||
+	      (dev_info->quirks & UFS_DEVICE_QUIRK_SUPPORT_EXTENDED_FEATURES)))
+		goto wb_disabled;
+
+	if (hba->desc_size.dev_desc <
+	    DEVICE_DESC_PARAM_WB_SHARED_ALLOC_UNITS + 4)
+		goto wb_disabled;
+
+	if (!(dev_info->d_ext_ufs_feature_sup & UFS_DEV_WRITE_BOOSTER_SUP))
+		goto wb_disabled;
+
+	if (dev_info->b_wb_buffer_type == WB_BUF_MODE_SHARED) {
+		if (!dev_info->d_wb_alloc_units)
+			goto wb_disabled;
+	} else {
+		for (lun = 0; lun < UFS_UPIU_MAX_WB_LUN_ID; lun++) {
+			d_lu_wb_buf_alloc = 0;
+			if (!ufshcd_read_unit_desc_param(hba,
+					lun,
+					UNIT_DESC_PARAM_WB_BUF_ALLOC_UNITS,
+					(u8 *)&d_lu_wb_buf_alloc,
+					sizeof(d_lu_wb_buf_alloc)) &&
+			    d_lu_wb_buf_alloc) {
+				dev_info->wb_dedicated_lu = lun;
+				dev_info->d_wb_alloc_units =
+					be32_to_cpu(d_lu_wb_buf_alloc);
+				break;
+			}
+		}
+
+		if (!dev_info->d_wb_alloc_units)
+			goto wb_disabled;
+	}
+	return;
+
+wb_disabled:
+	hba->caps &= ~UFSHCD_CAP_WB_EN;
+}
+
 static int ufs_get_device_desc(struct ufs_hba *hba,
 			       struct ufs_dev_desc *dev_desc)
 {
@@ -8375,6 +8609,21 @@ static int ufs_get_device_desc(struct ufs_hba *hba,
 
 	dev_desc->wspecversion = desc_buf[DEVICE_DESC_PARAM_SPEC_VER] << 8 |
 				  desc_buf[DEVICE_DESC_PARAM_SPEC_VER + 1];
+
+	if (hba->desc_size.dev_desc >= DEVICE_DESC_PARAM_EXT_UFS_FEATURE_SUP + 4)
+		hba->dev_info.d_ext_ufs_feature_sup =
+			get_unaligned_be32(desc_buf +
+				DEVICE_DESC_PARAM_EXT_UFS_FEATURE_SUP);
+	if (hba->desc_size.dev_desc > DEVICE_DESC_PARAM_WB_PRESRV_USRSPC_EN)
+		hba->dev_info.b_presrv_uspc_en =
+			desc_buf[DEVICE_DESC_PARAM_WB_PRESRV_USRSPC_EN];
+	if (hba->desc_size.dev_desc > DEVICE_DESC_PARAM_WB_TYPE)
+		hba->dev_info.b_wb_buffer_type =
+			desc_buf[DEVICE_DESC_PARAM_WB_TYPE];
+	if (hba->desc_size.dev_desc >= DEVICE_DESC_PARAM_WB_SHARED_ALLOC_UNITS + 4)
+		hba->dev_info.d_wb_alloc_units =
+			get_unaligned_be32(desc_buf +
+				DEVICE_DESC_PARAM_WB_SHARED_ALLOC_UNITS);
 
 out:
 	return err;
@@ -8803,6 +9052,8 @@ reinit:
 
 	/* clear any previous UFS device information */
 	memset(&hba->dev_info, 0, sizeof(hba->dev_info));
+	hba->wb_enabled = false;
+	hba->wb_buf_flush_enabled = false;
 
 	/* cache important parameters from device descriptor for later use */
 	ret = ufs_read_device_desc_data(hba);
@@ -8848,6 +9099,7 @@ reinit:
 	}
 
 	ufs_fixup_device_setup(hba, &card);
+	ufshcd_wb_probe(hba);
 	ufshcd_tune_unipro_params(hba);
 
 	ufshcd_apply_pm_quirks(hba);
@@ -8890,6 +9142,8 @@ reinit:
 	 *       bActiveICCLevel as well so it is always safe to set this here.
 	 */
 	ufshcd_set_active_icc_lvl(hba);
+
+	ufshcd_wb_config(hba);
 
 	/* set the state as operational after switching to desired gear */
 	hba->ufshcd_state = UFSHCD_STATE_OPERATIONAL;
@@ -10231,10 +10485,23 @@ static int ufshcd_suspend(struct ufs_hba *hba, enum ufs_pm_op pm_op)
 			/* make sure that auto bkops is disabled */
 			ufshcd_disable_auto_bkops(hba);
 		}
+		/*
+		 * If device needs to do BKOP or WB buffer flush during
+		 * Hibern8, keep device power mode as "active power mode"
+		 * and VCC supply.
+		 */
+		hba->dev_info.b_rpm_dev_flush_capable =
+			hba->auto_bkops_enabled ||
+			(((req_link_state == UIC_LINK_HIBERN8_STATE) ||
+			  ((req_link_state == UIC_LINK_ACTIVE_STATE) &&
+			   ufshcd_is_auto_hibern8_supported(hba) &&
+			   hba->hibern8_on_idle.is_enabled)) &&
+			 ufshcd_wb_need_flush(hba));
 	}
 
 	if ((req_dev_pwr_mode != hba->curr_dev_pwr_mode) &&
-	     ((ufshcd_is_runtime_pm(pm_op) && !hba->auto_bkops_enabled) ||
+	     ((ufshcd_is_runtime_pm(pm_op) && !hba->auto_bkops_enabled &&
+	       !hba->dev_info.b_rpm_dev_flush_capable) ||
 	       !ufshcd_is_runtime_pm(pm_op))) {
 		/* ensure that bkops is disabled */
 		ufshcd_disable_auto_bkops(hba);
@@ -10263,6 +10530,8 @@ disable_clks:
 
 	/* reset the connected UFS device during power down */
 	if (ufshcd_is_link_off(hba)) {
+		hba->wb_enabled = false;
+		hba->wb_buf_flush_enabled = false;
 		ret = ufshcd_assert_device_reset(hba);
 		if (ret)
 			goto set_link_active;
@@ -10290,7 +10559,8 @@ disable_clks:
 	 */
 	ufshcd_disable_irq(hba);
 
-	if (!hba->auto_bkops_enabled ||
+	if ((!hba->auto_bkops_enabled &&
+	     !hba->dev_info.b_rpm_dev_flush_capable) ||
 		!(req_dev_pwr_mode == UFS_ACTIVE_PWR_MODE &&
 		req_link_state == UIC_LINK_ACTIVE_STATE))
 		ufshcd_vreg_set_lpm(hba);
@@ -10439,6 +10709,7 @@ static int ufshcd_resume(struct ufs_hba *hba, enum ufs_pm_op pm_op)
 		 */
 		ufshcd_urgent_bkops(hba);
 
+	hba->dev_info.b_rpm_dev_flush_capable = false;
 	hba->clk_gating.is_suspended = false;
 	hba->hibern8_on_idle.is_suspended = false;
 
@@ -10902,11 +11173,83 @@ static void ufshcd_remove_desc_sysfs_nodes(struct device *dev)
 	sysfs_remove_groups(&dev->kobj, ufs_sysfs_groups);
 }
 
+static ssize_t wb_on_show(struct device *dev, struct device_attribute *attr,
+			  char *buf)
+{
+	struct ufs_hba *hba = dev_get_drvdata(dev);
+
+	return scnprintf(buf, PAGE_SIZE, "%d\n", hba->wb_enabled ? 1 : 0);
+}
+
+static ssize_t wb_on_store(struct device *dev, struct device_attribute *attr,
+			   const char *buf, size_t count)
+{
+	struct ufs_hba *hba = dev_get_drvdata(dev);
+	unsigned int val;
+	int ret;
+
+	if (!ufshcd_is_wb_allowed(hba))
+		return -ENODEV;
+
+	if (kstrtouint(buf, 0, &val))
+		return -EINVAL;
+
+	if (val > 1)
+		return -EINVAL;
+
+	pm_runtime_get_sync(hba->dev);
+	ret = ufshcd_wb_ctrl(hba, val ? true : false);
+	pm_runtime_put_sync(hba->dev);
+
+	return ret ? ret : count;
+}
+static DEVICE_ATTR_RW(wb_on);
+
+static ssize_t ufs_sysfs_read_wb_attr(struct device *dev, enum attr_idn idn,
+				    char *buf)
+{
+	struct ufs_hba *hba = dev_get_drvdata(dev);
+	u32 value = 0;
+	int ret;
+
+	if (!ufshcd_is_wb_allowed(hba))
+		return -ENODEV;
+
+	pm_runtime_get_sync(hba->dev);
+	ret = ufshcd_query_attr(hba, UPIU_QUERY_OPCODE_READ_ATTR, idn,
+				ufshcd_wb_get_query_index(hba), 0, &value);
+	pm_runtime_put_sync(hba->dev);
+	if (ret)
+		return -EINVAL;
+
+	return scnprintf(buf, PAGE_SIZE, "0x%08X\n", value);
+}
+
+#define UFS_WB_ATTR(_name, _idn)					\
+static ssize_t _name##_show(struct device *dev,				\
+			    struct device_attribute *attr, char *buf)	\
+{									\
+	return ufs_sysfs_read_wb_attr(dev, _idn, buf);			\
+}									\
+static DEVICE_ATTR_RO(_name)
+
+UFS_WB_ATTR(wb_avail_buf, QUERY_ATTR_IDN_AVAIL_WB_BUFF_SIZE);
+UFS_WB_ATTR(wb_cur_buf, QUERY_ATTR_IDN_CURR_WB_BUFF_SIZE);
+UFS_WB_ATTR(wb_life_time_est, QUERY_ATTR_IDN_WB_BUFF_LIFE_TIME_EST);
+
 static inline void ufshcd_add_sysfs_nodes(struct ufs_hba *hba)
 {
 	ufshcd_add_rpm_lvl_sysfs_nodes(hba);
 	ufshcd_add_spm_lvl_sysfs_nodes(hba);
 	ufshcd_add_desc_sysfs_nodes(hba->dev);
+	if (device_create_file(hba->dev, &dev_attr_wb_on))
+		dev_err(hba->dev, "Failed to create wb_on sysfs entry\n");
+	if (device_create_file(hba->dev, &dev_attr_wb_avail_buf))
+		dev_err(hba->dev, "Failed to create wb_avail_buf sysfs entry\n");
+	if (device_create_file(hba->dev, &dev_attr_wb_cur_buf))
+		dev_err(hba->dev, "Failed to create wb_cur_buf sysfs entry\n");
+	if (device_create_file(hba->dev, &dev_attr_wb_life_time_est))
+		dev_err(hba->dev, "Failed to create wb_life_time_est sysfs entry\n");
 }
 
 static inline void ufshcd_remove_sysfs_nodes(struct ufs_hba *hba)
@@ -10914,6 +11257,10 @@ static inline void ufshcd_remove_sysfs_nodes(struct ufs_hba *hba)
 	device_remove_file(hba->dev, &hba->rpm_lvl_attr);
 	device_remove_file(hba->dev, &hba->spm_lvl_attr);
 	ufshcd_remove_desc_sysfs_nodes(hba->dev);
+	device_remove_file(hba->dev, &dev_attr_wb_on);
+	device_remove_file(hba->dev, &dev_attr_wb_avail_buf);
+	device_remove_file(hba->dev, &dev_attr_wb_cur_buf);
+	device_remove_file(hba->dev, &dev_attr_wb_life_time_est);
 }
 
 static void __ufshcd_shutdown_clkscaling(struct ufs_hba *hba)
@@ -11045,7 +11392,7 @@ ufshcd_init_latency_hist(struct ufs_hba *hba)
 static void
 ufshcd_exit_latency_hist(struct ufs_hba *hba)
 {
-	device_create_file(hba->dev, &dev_attr_latency_hist);
+	device_remove_file(hba->dev, &dev_attr_latency_hist);
 }
 
 /**

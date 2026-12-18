@@ -161,13 +161,22 @@ static int cp_get_effective_fcc_val(pm_t *pstate)
 	return effective_fcc_val;
 }
 
+static inline bool cp_is_hvdcp3_type(int usb_type)
+{
+	return usb_type == POWER_SUPPLY_TYPE_USB_HVDCP_3 ||
+	       usb_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5;
+}
+
 static struct power_supply *cp_get_fc_psy(void)
 {
 	if (!pm_state.fc_psy) {
 		if (sys_config.cp_sec_enable)
 			pm_state.fc_psy = power_supply_get_by_name("bq2597x-master");
-		else
+		else {
 			pm_state.fc_psy = power_supply_get_by_name("bq2597x-standalone");
+			if (!pm_state.fc_psy)
+				pm_state.fc_psy = power_supply_get_by_name("ln8000");
+		}
 	}
 
 	return pm_state.fc_psy;
@@ -726,8 +735,10 @@ void cp_statemachine(unsigned int port)
 {
 	int ret;
 	static int tune_vbus_retry, tune_vbus_count, retry_enable_bq_count;
+	static int sw_loop_cooldown, max_bq_recoveries;
 	int thermal_level = 0;
 	static bool recovery;
+	int max_tune_retry;
 
 	if (!pm_state.bq2597x.vbus_pres) {
 		pm_state.state = CP_STATE_DISCONNECT;
@@ -754,8 +765,11 @@ void cp_statemachine(unsigned int port)
 			cp_update_sw_status();
 		}
 
+		tune_vbus_retry = 0;
 		tune_vbus_count = 0;
 		retry_enable_bq_count = 0;
+		sw_loop_cooldown = 0;
+		max_bq_recoveries = 0;
 		pm_state.usb_type = 0;
 		pm_state.sw_fc2_init_fail = false;
 		pm_state.sw_near_cv = false;
@@ -781,7 +795,7 @@ void cp_statemachine(unsigned int port)
 		pm_state.is_temp_out_fc2_range = qc3_disable_cp_by_jeita_status();
 		pr_info("is_temp_out_fc2_range:%d\n", pm_state.is_temp_out_fc2_range);
 
-		if (pm_state.usb_type == POWER_SUPPLY_TYPE_USB_HVDCP_3) {
+		if (cp_is_hvdcp3_type(pm_state.usb_type)) {
 			pr_info("vbus_volt:%d\n", pm_state.bq2597x.vbus_volt);
 			cp_reset_vbus_volt();
 			msleep(100);
@@ -823,8 +837,17 @@ void cp_statemachine(unsigned int port)
 	case CP_STATE_SW_LOOP:
 		qc3_get_batt_current_thermal_level(&thermal_level);
 		if (retry_enable_bq_count >= 5) {
-			pr_info("retry_enable_bq_count=%d\n", retry_enable_bq_count);
-			break;
+			if (max_bq_recoveries < 3 && ++sw_loop_cooldown >= 30) {
+				sw_loop_cooldown = 0;
+				retry_enable_bq_count = 0;
+				tune_vbus_retry = 0;
+				max_bq_recoveries++;
+				pr_info("retry_enable_bq cooldown expired, retry #%d\n",
+					max_bq_recoveries);
+			} else {
+				pr_info("retry_enable_bq_count=%d\n", retry_enable_bq_count);
+				break;
+			}
 		}
 
 		pm_state.is_temp_out_fc2_range = qc3_disable_cp_by_jeita_status();
@@ -866,12 +889,14 @@ void cp_statemachine(unsigned int port)
 		}
 
 		cp_get_qc_hvdcp3_type();
-		if (pm_state.hvdcp3_type == HVDCP3_CLASSB_27W) {
+		if (pm_state.hvdcp3_type == HVDCP3_CLASSB_27W ||
+		    pm_state.hvdcp3_type == HVDCP3P5_CLASSB_27W) {
 			sys_config.bat_curr_lp_lmt = HVDCP3_CLASS_B_BAT_CURRENT_MA;
 			sys_config.bus_curr_lp_lmt = HVDCP3_CLASS_B_BUS_CURRENT_MA;
 			pm_state.ibus_lmt_curr = sys_config.bus_curr_lp_lmt;
 			cp_set_qc_bus_protections(HVDCP3_CLASSB_27W);
-		} else if (pm_state.hvdcp3_type == HVDCP3_CLASSA_18W) {
+		} else if (pm_state.hvdcp3_type == HVDCP3_CLASSA_18W ||
+			   pm_state.hvdcp3_type == HVDCP3P5_CLASSA_18W) {
 			sys_config.bat_curr_lp_lmt = HVDCP3_CLASS_A_BAT_CURRENT_MA;
 			sys_config.bus_curr_lp_lmt = HVDCP3_CLASS_A_BUS_CURRENT_MA;
 			pm_state.ibus_lmt_curr = sys_config.bus_curr_lp_lmt;
@@ -883,6 +908,8 @@ void cp_statemachine(unsigned int port)
 
 	case CP_STATE_FLASH2_ENTRY_1:
 		cp_update_fc_status();
+		max_tune_retry = (pm_state.usb_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5) ?
+				 240 : 28;
 		if (pm_state.bq2597x.vbus_volt < (pm_state.bq2597x.vbat_volt * 2 + BUS_VOLT_INIT_UP - 50)) {
 			tune_vbus_retry++;
 			cp_tune_vbus_volt(VOLT_UP);
@@ -892,9 +919,10 @@ void cp_statemachine(unsigned int port)
 			break;
 		}
 
-		if (tune_vbus_retry > 28) {
+		if (tune_vbus_retry > max_tune_retry) {
 			pr_err("Failed to tune adapter volt into valid range, charge with switching charger\n");
 			pm_state.sw_fc2_init_fail = true;
+			tune_vbus_retry = 0;
 			cp_move_state(CP_STATE_SW_ENTRY);
 		}
 		break;
@@ -992,14 +1020,15 @@ static void cp_workfunc(struct work_struct *work)
 
 	cp_statemachine(0);
 
-	if (pm_state.usb_type == POWER_SUPPLY_TYPE_USB_HVDCP_3) {
+	if (cp_is_hvdcp3_type(pm_state.usb_type)) {
 		unsigned long delay = HZ;
 
 		if (pm_state.state == CP_STATE_ENTRY ||
 		    pm_state.state == CP_STATE_FLASH2_ENTRY ||
 		    pm_state.state == CP_STATE_FLASH2_ENTRY_1 ||
 		    pm_state.state == CP_STATE_FLASH2_ENTRY_3) {
-			delay = msecs_to_jiffies(80);
+			delay = msecs_to_jiffies(
+				pm_state.usb_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5 ? 25 : 80);
 		} else if (pm_state.state == CP_STATE_FLASH2_TUNE &&
 			   cp_is_fast_ramp_active()) {
 			delay = msecs_to_jiffies(200);
@@ -1018,13 +1047,15 @@ static int cp_qc30_notifier_call(struct notifier_block *nb,
 
 	if (strcmp(psy->desc->name, "usb") == 0) {
 		cp_get_usb_type();
-		if (pm_state.usb_type == POWER_SUPPLY_TYPE_USB_HVDCP_3 && !usb_hvdcp3_on) {
+		cp_get_usb_present();
+		if (cp_is_hvdcp3_type(pm_state.usb_type) && pm_state.usb_present && !usb_hvdcp3_on) {
 			schedule_delayed_work(&pm_state.qc3_pm_work, msecs_to_jiffies(1500));
 			usb_hvdcp3_on = true;
-		} else if (pm_state.usb_type != POWER_SUPPLY_TYPE_USB_HVDCP_3 && usb_hvdcp3_on) {
+		} else if ((!cp_is_hvdcp3_type(pm_state.usb_type) || !pm_state.usb_present) && usb_hvdcp3_on) {
 			cancel_delayed_work(&pm_state.qc3_pm_work);
 			schedule_delayed_work(&pm_state.qc3_pm_work, 0);
-			pr_info("pm_state.usb_type: %d\n", pm_state.usb_type);
+			pr_info("pm_state.usb_type: %d usb_present: %d\n",
+				pm_state.usb_type, pm_state.usb_present);
 			usb_hvdcp3_on = false;
 		}
 	}

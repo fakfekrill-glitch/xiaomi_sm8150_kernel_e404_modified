@@ -1736,8 +1736,10 @@ static int f2fs_disable_checkpoint(struct f2fs_sb_info *sbi)
 	cpc.reason = CP_PAUSE;
 	set_sbi_flag(sbi, SBI_CP_DISABLED);
 	err = f2fs_write_checkpoint(sbi, &cpc);
-	if (err)
+	if (err) {
+		clear_sbi_flag(sbi, SBI_CP_DISABLED);
 		goto out_unlock;
+	}
 
 	spin_lock(&sbi->stat_lock);
 	sbi->unusable_block_count = unusable;

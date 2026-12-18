@@ -928,16 +928,19 @@ static int set_ln8000_fv(struct smb_charger *chg) {
 static bool is_bq25970_available(struct smb_charger *chg)
 {
 	struct power_supply *psy = power_supply_get_by_name("bq2597x-standalone");
-	bool available = !!psy;
 
-	if (available) {
-		if (!chg->cp_psy)
-			chg->cp_psy = psy;
+	if (!psy)
+		psy = power_supply_get_by_name("ln8000");
 
+	if (!psy)
+		return false;
+
+	if (!chg->cp_psy)
+		chg->cp_psy = psy;
+	else
 		power_supply_put(psy);
-	}
 
-	return available;
+	return true;
 }
 
 int smblib_set_fastcharge_mode(struct smb_charger *chg, bool enable)
@@ -3867,13 +3870,20 @@ static void smblib_hvdcp_adaptive_voltage_change(struct smb_charger *chg)
 	power_supply_changed(chg->usb_main_psy);
 }
 
+static inline int smblib_qc_pulse_scale(struct smb_charger *chg)
+{
+	return (chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5) ?
+		10 : 1;
+}
+
 int smblib_dp_dm(struct smb_charger *chg, int val)
 {
 	int target_icl_ua, rc = 0;
 	union power_supply_propval pval;
 	u8 stat;
 
-	if (chg->use_bq_pump && is_bq25970_available(chg)) {
+	if (val != POWER_SUPPLY_DP_DM_CONFIRMED_HVDCP3P5 &&
+			chg->use_bq_pump && is_bq25970_available(chg)) {
 		pr_info("dp_dm is controled by our self\n");
 		return rc;
 	}
@@ -3889,7 +3899,7 @@ int smblib_dp_dm(struct smb_charger *chg, int val)
 		 * ignore them to allow maxium vbus as 11V, as charge pump do not
 		 * need the vin more than 11V, and protect the device.
 		 */
-		if (chg->pulse_cnt > MAX_PLUSE_COUNT_ALLOWED)
+		if (chg->pulse_cnt > MAX_PLUSE_COUNT_ALLOWED * smblib_qc_pulse_scale(chg))
 			return rc;
 		/*
 		 * Pre-emptively increment pulse count to enable the setting
@@ -3920,7 +3930,7 @@ int smblib_dp_dm(struct smb_charger *chg, int val)
 		 * so we set icl to 1.9A when vbus raise above 7.4V
 		 */
 		if (chg->is_qc_class_a && chg->use_bq_pump && is_bq25970_available(chg)) {
-			if (chg->pulse_cnt >= HIGH_NUM_PULSE_THR
+			if (chg->pulse_cnt >= HIGH_NUM_PULSE_THR * smblib_qc_pulse_scale(chg)
 					 && !chg->high_vbus_detected) {
 				vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, true,
 					HVDCP_CLASS_A_FOR_CP_UA);
@@ -3940,7 +3950,7 @@ int smblib_dp_dm(struct smb_charger *chg, int val)
 		 */
 		if (chg->is_qc_class_a && (chg->sec_cp_present ||
 				(chg->use_bq_pump && is_bq25970_available(chg)))) {
-			if (chg->pulse_cnt < HIGH_NUM_PULSE_THR
+			if (chg->pulse_cnt < HIGH_NUM_PULSE_THR * smblib_qc_pulse_scale(chg)
 					 && chg->high_vbus_detected) {
 				vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, false,
 					0);
@@ -4077,7 +4087,7 @@ int smblib_dp_dm_bq(struct smb_charger *chg, int val)
 		 * ignore them to allow maxium vbus as 11V, as charge pump do not
 		 * need the vin more than 11V, and protect the device.
 		 */
-		if (chg->pulse_cnt > MAX_PLUSE_COUNT_ALLOWED)
+		if (chg->pulse_cnt > MAX_PLUSE_COUNT_ALLOWED * smblib_qc_pulse_scale(chg))
 			return rc;
 		/*
 		 * Pre-emptively increment pulse count to enable the setting
@@ -4108,7 +4118,7 @@ int smblib_dp_dm_bq(struct smb_charger *chg, int val)
 		 * so we set icl to 1.9A when vbus raise above 7.4V
 		 */
 		if (chg->is_qc_class_a && chg->use_bq_pump && is_bq25970_available(chg)) {
-			if (chg->pulse_cnt >= HIGH_NUM_PULSE_THR
+			if (chg->pulse_cnt >= HIGH_NUM_PULSE_THR * smblib_qc_pulse_scale(chg)
 					 && !chg->high_vbus_detected) {
 				vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, true,
 					HVDCP_CLASS_A_FOR_CP_UA);
@@ -4128,7 +4138,7 @@ int smblib_dp_dm_bq(struct smb_charger *chg, int val)
 		 * icl to 2.4A when charge pump is not working for class_a qc
 		 */
 		if (chg->is_qc_class_a && chg->use_bq_pump && is_bq25970_available(chg)) {
-			if (chg->pulse_cnt < HIGH_NUM_PULSE_THR
+			if (chg->pulse_cnt < HIGH_NUM_PULSE_THR * smblib_qc_pulse_scale(chg)
 					 && chg->high_vbus_detected) {
 				vote(chg->usb_icl_votable, QC_A_CP_ICL_MAX_VOTER, false,
 					0);
@@ -10115,6 +10125,7 @@ static void smblib_charger_type_recheck(struct work_struct *work)
 	last_charger_type = chg->real_charger_type;
 
 	if (chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3 ||
+			chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP_3P5 ||
 			chg->real_charger_type == POWER_SUPPLY_TYPE_USB_HVDCP ||
 			chg->pd_active || (check_count >= TYPE_RECHECK_COUNT) ||
 			((chg->real_charger_type == POWER_SUPPLY_TYPE_USB_FLOAT) &&

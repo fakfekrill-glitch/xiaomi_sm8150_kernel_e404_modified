@@ -186,6 +186,7 @@ struct usbpd_pm {
 	int	ibus_lmt_change_timer;
 	int	retry_count;
 	int	tune_vbus_retry;
+	int	cp_enable_retry;
 	bool	stop_sw;
 	bool	recover;
 

@@ -1050,6 +1050,8 @@ static int pd_eval_src_caps(struct usbpd *pd)
 #if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
 	int max_volt, min_volt, max_curr;
 	int pps_max_power = 0;
+	int best_fixed_pdo = 1;
+	u64 best_fixed_power = 0;
 #endif
 
 	if (PD_SRC_PDO_TYPE(first_pdo) != PD_SRC_PDO_TYPE_FIXED) {
@@ -1088,6 +1090,16 @@ static int pd_eval_src_caps(struct usbpd *pd)
 			max_volt = PD_SRC_PDO_FIXED_VOLTAGE(pdo) * 50;
 			min_volt = PD_SRC_PDO_FIXED_VOLTAGE(pdo) * 50;
 			max_curr = PD_SRC_PDO_FIXED_MAX_CURR(pdo) * 10;
+			if (!pps_found && max_volt * 1000 <= PD_VBUS_MAX_VOLTAGE_LIMIT) {
+				int eff_curr = (max_volt >= 9000 && max_curr > MAX_FIXED_PDO_MA) ?
+						MAX_FIXED_PDO_MA : max_curr;
+				u64 power = (u64)max_volt * eff_curr;
+
+				if (power > best_fixed_power) {
+					best_fixed_power = power;
+					best_fixed_pdo = i + 1;
+				}
+			}
 		} else if (PD_SRC_PDO_TYPE(pdo) == PD_SRC_PDO_TYPE_AUGMENTED) {
 			max_volt = PD_APDO_MAX_VOLT(pdo) * 100;
 			min_volt = PD_APDO_MIN_VOLT(pdo) * 100;
@@ -1116,8 +1128,17 @@ static int pd_eval_src_caps(struct usbpd *pd)
 	if (pd->peer_usb_comm && pd->current_dr == DR_UFP && !pd->pd_connected)
 		start_usb_peripheral(pd);
 
+#if defined(CONFIG_MACH_XIAOMI_VAYU) || defined(CONFIG_MACH_XIAOMI_NABU)
+	/*
+	 * Start at vSafe5V when PPS is present so pd_policy_manager drives CP PPS,
+	 * otherwise negotiate the highest Fixed PDO (up to 12V) directly.
+	 */
+	if (pd_select_pdo(pd, pps_found ? 1 : best_fixed_pdo, 0, 0) < 0)
+		pd_select_pdo(pd, 1, 0, 0);
+#else
 	/* Select the first PDO (vSafe5V) immediately. */
 	pd_select_pdo(pd, 1, 0, 0);
+#endif
 
 	return 0;
 }
