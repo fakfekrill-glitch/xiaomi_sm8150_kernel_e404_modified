@@ -1039,6 +1039,7 @@ static int usbpd_pm_sm(struct usbpd_pm *pdpm)
 			usbpd_pm_move_state(pdpm, PD_PM_STATE_FC2_ENTRY_1);
 		}
 		pdpm->retry_count = 0;
+		pdpm->cp_enable_retry = 0;
 		break;
 
 	case PD_PM_STATE_FC2_ENTRY_1:
@@ -1120,10 +1121,25 @@ static int usbpd_pm_sm(struct usbpd_pm *pdpm)
 			}
 			if ((pm_config.cp_sec_enable && pdpm->cp_sec.charge_enabled)
 					|| !pm_config.cp_sec_enable) {
+				pdpm->cp_enable_retry = 0;
 				usbpd_pm_move_state(pdpm, PD_PM_STATE_FC2_TUNE);
 				pdpm->ibus_lmt_change_timer = 0;
 				pdpm->fc2_taper_timer = 0;
 				pdpm->cool_overcharge_timer = 0;
+				break;
+			}
+		}
+
+		if (++pdpm->cp_enable_retry > 5) {
+			pdpm->cp_enable_retry = 0;
+			if (pdpm->retry_count < 1) {
+				pdpm->retry_count++;
+				pr_err("CP enable failed, re-tuning VBUS (retry %d)\n",
+					pdpm->retry_count);
+				usbpd_pm_move_state(pdpm, PD_PM_STATE_FC2_ENTRY_1);
+			} else {
+				pr_err("CP enable failed after retries, fallback to switch charger\n");
+				usbpd_pm_move_state(pdpm, PD_PM_STATE_FC2_EXIT);
 			}
 		}
 		break;
@@ -1265,6 +1281,7 @@ static void usbpd_pm_disconnect(struct usbpd_pm *pdpm)
 	pdpm->curr_ibus_lmt = 0;
 	pdpm->retry_count = 0;
 	pdpm->tune_vbus_retry = 0;
+	pdpm->cp_enable_retry = 0;
 	pdpm->stop_sw = false;
 	pdpm->recover = false;
 	memset(&pdpm->pdo, 0, sizeof(pdpm->pdo));

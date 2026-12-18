@@ -39,8 +39,8 @@ static unsigned int fas_input_boost_ms = 50;
 module_param(fas_input_boost_ms, uint, 0644);
 static bool fas_big_prime_boost = true;
 module_param(fas_big_prime_boost, bool, 0644);
-/* 0 = Battery, 1 = Balanced (default), 2 = Gaming */
-static unsigned int fas_profile = 1;
+/* 0 = Battery, 1 = Balanced, 2 = Gaming (default) */
+static unsigned int fas_profile = 2;
 module_param(fas_profile, uint, 0644);
 
 #define FAS_ADAPTIVE_MULT    14
@@ -59,7 +59,7 @@ static struct delayed_work fas_cmdbatch_boost_rem;
 static u64 fas_last_input_time;
 static u64 fas_last_cmdbatch_time;
 static unsigned int fas_active_fps;
-static unsigned int fas_applied_profile = 1;
+static unsigned int fas_applied_profile = 2;
 static bool fas_input_active;
 static bool fas_cmdbatch_active;
 static bool fas_big_boosted;

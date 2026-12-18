@@ -135,6 +135,9 @@ fi
 export ARCH="arm64"
 export SUBARCH="arm64"
 export TZ="Asia/Jakarta"
+if [[ -d /usr/lib/openssl-3/pkgconfig ]]; then
+    export PKG_CONFIG_PATH="/usr/lib/openssl-3/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+fi
 
 # Clean previous builds
 # rm -rf ../*RE404*.zip
@@ -186,17 +189,17 @@ zipbuild() {
   | |___ |__   _| |_| ||__   _| |  _ <| (_) |
   |_____|   |_|  \___/    |_|   |_| \_\\___/
  ╔═════════════════════════════════════════════╗
- ║        E404 KERNEL R6 | POCO X3 PRO         ║
+ ║        E404 KERNEL R7 | POCO X3 PRO         ║
  ║           codename : vayu / bhima           ║
  ╠═════════════════════════════════════════════╣
  ║  Target     : Android 15 / 16 / 17+ (eBPF)  ║
  ║  Kernel     : 4.14.356 (4.19.404R) ThinLTO  ║
- ║  Root       : ReSukiSU BakaSU + SuSFS 1.5.5 ║
- ║  Sched      : CASS + FAS Profiles + PELT-8  ║
- ║  MM / IO    : MGLRU + LZ4 ZRAM + UFS blk-mq ║
- ║  GPU / ISA  : Adreno Idler/Boost + Kryo LSE ║
+ ║  Root       : ReSukiSU BakaSU + SuSFS 2.4.0 ║
+ ║  Sched      : CASS + FAS + PELT-8 + HZ250   ║
+ ║  MM / IO    : MGLRU + zRAM + UFS WB / F2FS  ║
+ ║  GPU / ISA  : Adreno Idler/Boost + Kryo 485 ║
  ║  Power      : 7A / 33W+ Hard Turbo Charge   ║
- ║  Network    : BBRv3 | FQ | WireGuard | PSI  ║
+ ║  Network    : BBRv3 | FQ_CoDel | CAKE | WG  ║
  ║  Compiler   : Neutron Clang 24 (-mtune=a76) ║
  ║  Maintainer : Dalu Raziq Hidayatullah       ║
  ╠═════════════════════════════════════════════╣
@@ -212,17 +215,17 @@ EOF
   | |___ |__   _| |_| ||__   _| |  _ <| (_) |
   |_____|   |_|  \___/    |_|   |_| \_\\___/
  ╔═════════════════════════════════════════════╗
- ║        E404 KERNEL R6 | POCO X3 PRO         ║
+ ║        E404 KERNEL R7 | POCO X3 PRO         ║
  ║           codename : vayu / bhima           ║
  ╠═════════════════════════════════════════════╣
  ║  Target     : Android 12 to 14 / HyperOS    ║
  ║  Kernel     : 4.14.356 (4.19.404R) ThinLTO  ║
- ║  Root       : ReSukiSU BakaSU + SuSFS 1.5.5 ║
- ║  Sched      : CASS + FAS Profiles + PELT-8  ║
- ║  MM / IO    : MGLRU + LZ4 ZRAM + UFS blk-mq ║
- ║  GPU / ISA  : Adreno Idler/Boost + Kryo LSE ║
+ ║  Root       : ReSukiSU BakaSU + SuSFS 2.4.0 ║
+ ║  Sched      : CASS + FAS + PELT-8 + HZ250   ║
+ ║  MM / IO    : MGLRU + zRAM + UFS WB / F2FS  ║
+ ║  GPU / ISA  : Adreno Idler/Boost + Kryo 485 ║
  ║  Power      : 7A / 33W+ Hard Turbo Charge   ║
- ║  Network    : BBRv3 | FQ | WireGuard | PSI  ║
+ ║  Network    : BBRv3 | FQ_CoDel | CAKE | WG  ║
  ║  Compiler   : Neutron Clang 24 (-mtune=a76) ║
  ║  Maintainer : Dalu Raziq Hidayatullah       ║
  ╠═════════════════════════════════════════════╣
@@ -259,7 +262,11 @@ setupbuild() {
         
         # Export for defconfig (without ccache)
         export CC="clang"
+        export LD="ld.lld"
+        export AR="llvm-ar"
+        export NM="llvm-nm"
         export CROSS_COMPILE="aarch64-linux-gnu-"
+        export CROSS_COMPILE_ARM32="arm-linux-gnueabi-"
         export CROSS_COMPILE_COMPAT="arm-linux-gnueabi-"
         export LLVM=1
         export LLVM_IAS=1
@@ -350,6 +357,17 @@ makebuild() {
         mkdir -p "$AK3_DIR/tools"
         cp -f "$KERNEL_DIR/scripts/e404" "$AK3_DIR/tools/e404"
         chmod 0755 "$AK3_DIR/tools/e404"
+    fi
+    if [[ -f "$KERNEL_DIR/scripts/e404_service.sh" ]]; then
+        mkdir -p "$AK3_DIR/tools"
+        cp -f "$KERNEL_DIR/scripts/e404_service.sh" "$AK3_DIR/tools/service.sh"
+        chmod 0755 "$AK3_DIR/tools/service.sh"
+    fi
+    if [[ -d "$KERNEL_DIR/scripts/webui" ]]; then
+        rm -rf "$AK3_DIR/tools/webroot"
+        mkdir -p "$AK3_DIR/tools/webroot"
+        cp -f "$KERNEL_DIR/scripts/webui/"* "$AK3_DIR/tools/webroot/"
+        chmod 0644 "$AK3_DIR/tools/webroot/"*
     fi
 
 }

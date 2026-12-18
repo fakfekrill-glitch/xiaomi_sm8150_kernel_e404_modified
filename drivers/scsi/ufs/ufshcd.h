@@ -930,6 +930,8 @@ struct ufs_hba {
 	 * inline encryption support but it doesn't work correctly.
 	 */
 	#define UFSHCD_QUIRK_BROKEN_CRYPTO                      UFS_BIT(16)
+	/* Skip manual WriteBooster buffer flush control */
+	#define UFSHCD_QUIRK_SKIP_MANUAL_WB_FLUSH_CTRL		UFS_BIT(17)
 
 	unsigned int quirks;	/* Deviations from standard UFSHCI spec. */
 
@@ -1048,6 +1050,8 @@ struct ufs_hba {
 	 * inline crypto engine, if it is present
 	 */
 #define UFSHCD_CAP_CRYPTO (1 << 8)
+	/* Allow WriteBooster if device and host support it */
+#define UFSHCD_CAP_WB_EN (1 << 9)
 
 	struct devfreq *devfreq;
 	struct ufs_clk_scaling clk_scaling;
@@ -1089,6 +1093,9 @@ struct ufs_hba {
 	struct keyslot_manager *ksm;
 	void *crypto_DO_NOT_USE[8];
 #endif /* CONFIG_SCSI_UFS_CRYPTO */
+
+	bool wb_buf_flush_enabled;
+	bool wb_enabled;
 };
 
 static inline void ufshcd_mark_shutdown_ongoing(struct ufs_hba *hba)
@@ -1152,6 +1159,18 @@ static inline bool ufshcd_is_auto_hibern8_supported(struct ufs_hba *hba)
 static inline bool ufshcd_is_crypto_supported(struct ufs_hba *hba)
 {
 	return !!(hba->capabilities & MASK_CRYPTO_SUPPORT);
+}
+
+static inline bool ufshcd_is_wb_allowed(struct ufs_hba *hba)
+{
+	return !!(hba->caps & UFSHCD_CAP_WB_EN);
+}
+
+static inline u8 ufshcd_wb_get_query_index(struct ufs_hba *hba)
+{
+	if (hba->dev_info.b_wb_buffer_type == WB_BUF_MODE_LU_DEDICATED)
+		return hba->dev_info.wb_dedicated_lu;
+	return 0;
 }
 
 #define ufshcd_writel(hba, val, reg)	\

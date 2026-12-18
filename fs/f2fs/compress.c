@@ -103,6 +103,9 @@ static void f2fs_put_rpages_mapping(struct address_space *mapping,
 	for (i = 0; i < len; i++) {
 		struct page *page = find_get_page(mapping, start + i);
 
+		if (unlikely(!page))
+			continue;
+
 		put_page(page);
 		put_page(page);
 	}
@@ -339,7 +342,7 @@ static int zstd_compress_pages(struct compress_ctx *cc)
 	zstd_out_buffer outbuf;
 	int src_size = cc->rlen;
 	int dst_size = src_size - PAGE_SIZE - COMPRESS_HEADER_SIZE;
-	int ret;
+	size_t ret;
 
 	inbuf.pos = 0;
 	inbuf.src = cc->rbuf;
@@ -417,7 +420,7 @@ static int zstd_decompress_pages(struct decompress_io_ctx *dic)
 	zstd_dstream *stream = dic->private2;
 	zstd_in_buffer inbuf;
 	zstd_out_buffer outbuf;
-	int ret;
+	size_t ret;
 
 	inbuf.pos = 0;
 	inbuf.src = dic->cbuf->cdata;
@@ -1073,7 +1076,7 @@ static int f2fs_write_compressed_pages(struct compress_ctx *cc,
 	int i, err;
 
 	if (!IS_NOQUOTA(inode) && !f2fs_trylock_op(sbi))
-		return -EAGAIN;
+		goto out_free_cpages;
 
 	set_new_dnode(&dn, cc->inode, NULL, NULL, 0);
 
@@ -1189,6 +1192,8 @@ unlock_continue:
 	spin_unlock(&fi->i_size_lock);
 
 	f2fs_put_rpages(cc);
+	kfree(cc->cpages);
+	cc->cpages = NULL;
 	f2fs_destroy_compress_ctx(cc);
 	return 0;
 
@@ -1197,11 +1202,6 @@ out_destroy_crypt:
 
 	for (--i; i >= 0; i--)
 		fscrypt_finalize_bounce_page(&cc->cpages[i]);
-	for (i = 0; i < cc->nr_cpages; i++) {
-		if (!cc->cpages[i])
-			continue;
-		f2fs_put_page(cc->cpages[i], 1);
-	}
 out_put_cic:
 	kfree(cic);
 out_put_dnode:
@@ -1209,6 +1209,14 @@ out_put_dnode:
 out_unlock_op:
 	if (!IS_NOQUOTA(inode))
 		f2fs_unlock_op(sbi);
+out_free_cpages:
+	for (i = 0; i < cc->nr_cpages; i++) {
+		if (!cc->cpages[i])
+			continue;
+		f2fs_compress_free_page(cc->cpages[i]);
+	}
+	kfree(cc->cpages);
+	cc->cpages = NULL;
 	return -EAGAIN;
 }
 
@@ -1312,9 +1320,6 @@ int f2fs_write_multi_pages(struct compress_ctx *cc,
 					struct writeback_control *wbc,
 					enum iostat_type io_type)
 {
-	struct f2fs_inode_info *fi = F2FS_I(cc->inode);
-	const struct f2fs_compress_ops *cops =
-			f2fs_cops[fi->i_compress_algorithm];
 	int err;
 
 	*submitted = 0;
@@ -1329,7 +1334,6 @@ int f2fs_write_multi_pages(struct compress_ctx *cc,
 
 		err = f2fs_write_compressed_pages(cc, submitted,
 							wbc, io_type);
-		cops->destroy_compress_ctx(cc);
 		if (!err)
 			return 0;
 		f2fs_bug_on(F2FS_I_SB(cc->inode), err != -EAGAIN);

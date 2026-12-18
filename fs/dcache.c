@@ -39,9 +39,6 @@
 #include <linux/prefetch.h>
 #include <linux/ratelimit.h>
 #include <linux/list_lru.h>
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-#include <linux/susfs_def.h>
-#endif
 
 #include "internal.h"
 #include "mount.h"
@@ -2229,14 +2226,6 @@ seqretry:
 				continue;
 			if (dentry_cmp(dentry, str, hashlen_len(hashlen)) != 0)
 				continue;
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-			if (likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {
-				struct inode *sus_inode = READ_ONCE(dentry->d_inode);
-
-				if (sus_inode && unlikely(sus_inode->i_state & INODE_STATE_SUS_PATH))
-					continue;
-			}
-#endif
 		}
 		*seqp = seq;
 		return dentry;
@@ -2319,15 +2308,6 @@ struct dentry *__d_lookup(const struct dentry *parent, const struct qstr *name)
 
 		if (dentry->d_name.hash != hash)
 			continue;
-
-#ifdef CONFIG_KSU_SUSFS_SUS_PATH
-		if (likely(current->susfs_task_state & TASK_STRUCT_NON_ROOT_USER_APP_PROC)) {
-			struct inode *sus_inode = READ_ONCE(dentry->d_inode);
-
-			if (sus_inode && unlikely(sus_inode->i_state & INODE_STATE_SUS_PATH))
-				continue;
-		}
-#endif
 
 		spin_lock(&dentry->d_lock);
 		if (dentry->d_parent != parent)

@@ -33,15 +33,14 @@ void fast_charge_apply(bool enable)
 
 	if (enable) {
 		if (fcc_votable) {
-			vote_override(fcc_votable, FAST_CHARGE_VOTER, true,
-			              FAST_CHARGE_FCC_UA);
+			vote_override(fcc_votable, FAST_CHARGE_VOTER, false, 0);
+			vote(fcc_votable, FAST_CHARGE_VOTER, true,
+			     FAST_CHARGE_FCC_UA);
 			vote(fcc_votable, THERMAL_DAEMON_VOTER, false, 0);
 			vote(fcc_votable, RESTRICT_CHG_VOTER, false, 0);
 			vote(fcc_votable, "SLOWLY_CHARGING_VOTER", false, 0);
 			vote(fcc_votable, "BATT_VERIFY_VOTER", false, 0);
-			vote(fcc_votable, "STEP_CHG_VOTER", false, 0);
-			vote(fcc_votable, "CLASSA_QC_FCC_VOTER", false, 0);
-			vote(fcc_votable, "BQ_TAPER_FCC_VOTER", false, 0);
+			vote(fcc_votable, "PD_VERIFED_VOTER", false, 0);
 		}
 		if (usb_icl_votable) {
 			/*
@@ -57,7 +56,7 @@ void fast_charge_apply(bool enable)
 			vote(usb_icl_votable, THERMAL_DAEMON_VOTER, false, 0);
 		}
 
-		pr_info("fast_charge: enabled — FCC overridden to 7A, input negotiation preserved\n");
+		pr_info("fast_charge: enabled — FCC 7A ceiling active, JEITA/step/taper protections preserved\n");
 	} else {
 		if (fcc_votable) {
 			vote_override(fcc_votable, FAST_CHARGE_VOTER, false, 0);

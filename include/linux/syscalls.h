@@ -68,6 +68,7 @@ struct file_handle;
 struct sigaltstack;
 union bpf_attr;
 struct clone_args;
+struct rseq;
 
 #include <linux/types.h>
 #include <linux/aio_abi.h>
@@ -954,5 +955,7 @@ asmlinkage long sys_statx(int dfd, const char __user *path, unsigned flags,
 asmlinkage long sys_pidfd_send_signal(int pidfd, int sig,
 				       siginfo_t __user *info,
 				       unsigned int flags);
+asmlinkage long sys_rseq(struct rseq __user *rseq, u32 rseq_len, int flags,
+			 u32 sig);
 
 #endif

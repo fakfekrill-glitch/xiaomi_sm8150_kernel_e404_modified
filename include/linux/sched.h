@@ -47,6 +47,7 @@ struct pipe_inode_info;
 struct rcu_node;
 struct reclaim_state;
 struct robust_list_head;
+struct rseq;
 struct sched_attr;
 struct seq_file;
 struct sighand_struct;
@@ -1131,6 +1132,16 @@ struct task_struct {
 
 	struct wake_q_node		wake_q;
 
+#ifdef CONFIG_RSEQ
+	struct rseq __user		*rseq;
+	u32				rseq_len;
+	u32				rseq_sig;
+	/*
+	 * Tell user-space the current state of rseq: preempt, migrate, signal...
+	 */
+	unsigned long			rseq_event_mask;
+#endif
+
 #ifdef CONFIG_RT_MUTEXES
 	/* PI waiters blocked on a rt_mutex held by this task: */
 	struct rb_root_cached		pi_waiters;
@@ -1447,10 +1458,6 @@ struct task_struct {
 	 * New fields for task_struct should be added above here, so that
 	 * they are included in the randomized portion of task_struct.
 	 */
-#ifdef CONFIG_KSU_SUSFS
-	u64 susfs_task_state;
-	u64 susfs_last_fake_mnt_id;
-#endif
 	randomized_struct_fields_end
 
 	/* CPU-specific state of this task: */

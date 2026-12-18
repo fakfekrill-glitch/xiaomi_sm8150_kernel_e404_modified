@@ -988,7 +988,7 @@ static int bq2597x_enable_adc(struct bq2597x *bq, bool enable)
 	val <<= BQ2597X_ADC_EN_SHIFT;
 
 	ret = bq2597x_update_bits(bq, BQ2597X_REG_14,
-				BQ2597X_ADC_RATE_MASK, val);
+				BQ2597X_ADC_EN_MASK, val);
 	return ret;
 }
 EXPORT_SYMBOL_GPL(bq2597x_enable_adc);

@@ -598,6 +598,9 @@ static void fq_reset(struct Qdisc *sch)
 	q->flows		= 0;
 	q->inactive_flows	= 0;
 	q->throttled_flows	= 0;
+	q->time_next_delayed_flow = ~0ULL;
+	q->watchdog.last_expires = 0;
+	qdisc_watchdog_cancel(&q->watchdog);
 }
 
 static void fq_rehash(struct fq_sched_data *q,

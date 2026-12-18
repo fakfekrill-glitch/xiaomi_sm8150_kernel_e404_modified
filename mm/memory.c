@@ -71,6 +71,9 @@
 #include <linux/userfaultfd_k.h>
 #include <linux/dax.h>
 #include <linux/oom.h>
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+#include <linux/susfs_def.h>
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 
 #include <asm/io.h>
 #include <asm/mmu_context.h>
@@ -4380,6 +4383,10 @@ int __access_remote_vm(struct task_struct *tsk, struct mm_struct *mm,
 			vma = find_vma(mm, addr);
 			if (!vma || vma->vm_start > addr)
 				break;
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+			if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
+				break;
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 			if (vma->vm_ops && vma->vm_ops->access)
 				ret = vma->vm_ops->access(vma, addr, buf,
 							  len, write);
@@ -4388,6 +4395,12 @@ int __access_remote_vm(struct task_struct *tsk, struct mm_struct *mm,
 			bytes = ret;
 #endif
 		} else {
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+			if (vma && vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file))) {
+				put_page(page);
+				break;
+			}
+#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
 			bytes = len;
 			offset = addr & (PAGE_SIZE-1);
 			if (bytes > PAGE_SIZE-offset)

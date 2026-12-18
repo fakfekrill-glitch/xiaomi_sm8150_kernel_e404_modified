@@ -31,7 +31,10 @@
 #include <linux/ipv6.h>
 #include <net/ipv6.h>
 #ifdef CONFIG_KSU_SUSFS
-#include <linux/susfs.h>
+#include <linux/jump_label.h>
+extern u32 susfs_ksu_sid;
+extern u32 susfs_priv_app_sid;
+extern struct static_key_false susfs_is_avc_log_spoofing_enabled;
 #endif
 #include "avc.h"
 #include "avc_ss.h"
@@ -168,19 +171,6 @@ static void avc_dump_av(struct audit_buffer *ab, u16 tclass, u32 av)
 	audit_log_format(ab, " }");
 }
 
-static inline const char *susfs_mask_avc_ctx(const char *ctx)
-{
-#ifdef CONFIG_KSU_SUSFS
-	if (ctx && READ_ONCE(susfs_avc_log_spoofing_enabled)) {
-		if (!strncmp(ctx, "u:r:ksu:", 8))
-			return "u:r:kernel:s0";
-		if (!strncmp(ctx, "u:object_r:ksu_file:", 20))
-			return "u:object_r:system_file:s0";
-	}
-#endif
-	return ctx;
-}
-
 /**
  * avc_dump_query - Display a SID pair and a class in human-readable form.
  * @ssid: source security identifier
@@ -195,21 +185,51 @@ static void avc_dump_query(struct audit_buffer *ab, struct selinux_state *state,
 	u32 scontext_len;
 
 	rc = security_sid_to_context(state, ssid, &scontext, &scontext_len);
+#ifdef CONFIG_KSU_SUSFS
+	if (static_branch_likely(&susfs_is_avc_log_spoofing_enabled) &&
+	    unlikely(susfs_ksu_sid && ssid == susfs_ksu_sid)) {
+		if (rc)
+			audit_log_format(ab, "ssid=%d", susfs_priv_app_sid);
+		else {
+			audit_log_format(ab, "scontext=%s", "u:r:priv_app:s0:c512,c768");
+			kfree(scontext);
+		}
+		goto spoof_tsid;
+	}
+#endif
 	if (rc)
 		audit_log_format(ab, "ssid=%d", ssid);
 	else {
-		audit_log_format(ab, "scontext=%s", susfs_mask_avc_ctx(scontext));
+		audit_log_format(ab, "scontext=%s", scontext);
 		kfree(scontext);
 	}
 
+#ifdef CONFIG_KSU_SUSFS
+spoof_tsid:
+#endif
 	rc = security_sid_to_context(state, tsid, &scontext, &scontext_len);
+#ifdef CONFIG_KSU_SUSFS
+	if (static_branch_likely(&susfs_is_avc_log_spoofing_enabled) &&
+	    unlikely(susfs_ksu_sid && tsid == susfs_ksu_sid)) {
+		if (rc)
+			audit_log_format(ab, " tsid=%d", susfs_priv_app_sid);
+		else {
+			audit_log_format(ab, " tcontext=%s", "u:r:priv_app:s0:c512,c768");
+			kfree(scontext);
+		}
+		goto bypass_orig_flow;
+	}
+#endif
 	if (rc)
 		audit_log_format(ab, " tsid=%d", tsid);
 	else {
-		audit_log_format(ab, " tcontext=%s", susfs_mask_avc_ctx(scontext));
+		audit_log_format(ab, " tcontext=%s", scontext);
 		kfree(scontext);
 	}
 
+#ifdef CONFIG_KSU_SUSFS
+bypass_orig_flow:
+#endif
 	BUG_ON(!tclass || tclass >= ARRAY_SIZE(secclass_map));
 	audit_log_format(ab, " tclass=%s", secclass_map[tclass-1].name);
 }

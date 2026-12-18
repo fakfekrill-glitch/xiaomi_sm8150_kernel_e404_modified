@@ -68,9 +68,9 @@ _kgsl_get_pool_from_order(unsigned int order)
 	return NULL;
 }
 
-/* Map the page into kernel and zero it out */
+/* Map the page into kernel, optionally zero it, and always flush cache for non-coherent SMMU */
 static void
-_kgsl_pool_zero_page(struct page *p, unsigned int pool_order)
+_kgsl_pool_zero_page(struct page *p, unsigned int pool_order, bool skip_zero)
 {
 	int i;
 
@@ -78,7 +78,8 @@ _kgsl_pool_zero_page(struct page *p, unsigned int pool_order)
 		struct page *page = nth_page(p, i);
 		void *addr = kmap_atomic(page);
 
-		memset(addr, 0, PAGE_SIZE);
+		if (!skip_zero)
+			memset(addr, 0, PAGE_SIZE);
 		dmac_flush_range(addr, addr + PAGE_SIZE);
 		kunmap_atomic(addr);
 	}
@@ -88,6 +89,8 @@ _kgsl_pool_zero_page(struct page *p, unsigned int pool_order)
 static void
 _kgsl_pool_add_page(struct kgsl_page_pool *pool, struct page *p)
 {
+	bool skip_zero = false;
+
 	/*
 	 * Sanity check to make sure we don't re-pool a page that
 	 * somebody else has a reference to.
@@ -97,11 +100,9 @@ _kgsl_pool_add_page(struct kgsl_page_pool *pool, struct page *p)
 		return;
 	}
 #ifdef CONFIG_E404_ATTRIBUTES
-if (e404_data.kgsl_skip_zeroing == 0)
-	_kgsl_pool_zero_page(p, pool->pool_order);
-#else
-	_kgsl_pool_zero_page(p, pool->pool_order);
+	skip_zero = (e404_data.kgsl_skip_zeroing != 0);
 #endif
+	_kgsl_pool_zero_page(p, pool->pool_order, skip_zero);
 	spin_lock(&pool->list_lock);
 	list_add_tail(&p->lru, &pool->page_list);
 	pool->page_count++;
@@ -410,7 +411,7 @@ int kgsl_pool_alloc_page(int *page_size, struct page **pages,
 				return -ENOMEM;
 		}
 
-		_kgsl_pool_zero_page(page, order);
+		_kgsl_pool_zero_page(page, order, false);
 	}
 
 done:
