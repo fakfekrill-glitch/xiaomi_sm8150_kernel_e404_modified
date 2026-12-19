@@ -17,7 +17,7 @@ resolve_self() {
         *) _self=$(command -v "$0" 2>/dev/null || echo "$0") ;;
     esac
     if [ ! -r "$_self" ]; then
-        for _p in /data/adb/modules/e404_cli/system/bin/e404 /data/adb/ksu/bin/e404 /system/bin/e404 /data/data/com.termux/files/usr/bin/e404; do
+        for _p in /data/adb/modules/e404_cli/system/bin/e404 /data/adb/ksu/bin/e404 /system/bin/e404; do
             if [ -r "$_p" ]; then
                 _self="$_p"
                 break
@@ -47,7 +47,7 @@ if [ "$(id -u 2>/dev/null || echo 1)" -ne 0 ] && [ "${E404_NO_SU:-0}" != "1" ]; 
                     _args="${_args} '${_esc}'"
                 done
                 _esc_self=$(printf '%s' "$E404_SELF" | sed "s/'/'\\\\''/g")
-                exec "$E404_SU" -c "E404_NO_SU=1 PATH=\"/sbin:/system/bin:/system/xbin:/data/adb/ksu/bin:/data/data/com.termux/files/usr/bin:\$PATH\" exec /system/bin/sh '${_esc_self}'${_args}"
+                exec "$E404_SU" -c "E404_NO_SU=1 PATH=\"/sbin:/system/bin:/system/xbin:/data/adb/ksu/bin:\$PATH\" exec /system/bin/sh '${_esc_self}'${_args}"
             fi
             E404_ROOT_MISSING=1
             ;;
@@ -147,7 +147,9 @@ show_usage() {
         "   e404 fc [0|1]           Show or toggle Force 7A Fast Charge" \
         "   e404 chgstop [50-100|off] Charge stop limit (%)" \
         "   e404 hbm [0|1]          Show or toggle display High Brightness (HBM)" \
-        "   e404 kcal [preset|R G B] Display color preset (default|amoled|natural|cool|night)" \
+        "   e404 dt2w [0|1]         Show or toggle Double Tap to Wake" \
+        "   e404 kcal [preset|R G B|hsic H S V C] Display color and HSIC calibration" \
+        "   e404 mem [subcmd]       Memory tuning (zram|swappiness|page_cluster|mglru_ttl)" \
         "   e404 wb [0|1]           Show or toggle UFS 3.1 WriteBooster" \
         "   e404 net [subcmd]       Network control (status|tcp|qdisc|reset)" \
         "   e404 cake [on|off|fq] [if] Toggle CAKE, FQ-CoDel (default), or FQ qdisc" \
@@ -212,7 +214,7 @@ find_ufs_dir() {
 find_tc_bin() {
     _tc=$(command -v tc 2>/dev/null)
     [ -n "$_tc" ] && [ -x "$_tc" ] && { printf '%s' "$_tc"; return 0; }
-    for _p in /system/bin/tc /vendor/bin/tc /data/data/com.termux/files/usr/bin/tc; do
+    for _p in /system/bin/tc /vendor/bin/tc; do
         if [ -x "$_p" ]; then
             printf '%s' "$_p"
             return 0
@@ -295,6 +297,38 @@ handle_kcal() {
         printf 'KCAL: RGB=(%s %s %s) Hue=%s Sat=%s Val=%s Cont=%s\n' \
             "${kr:-?}" "${kg:-?}" "${kb:-?}" "${kh:-?}" "${ks:-?}" "${kv:-?}" "${kc:-?}"
         printf 'Presets: default | amoled | natural | cool | night | <R> <G> <B>\n'
+        return 0
+    fi
+    if [ "$1" = "hsic" ]; then
+        shift
+        if [ "$#" -ne 4 ]; then
+            printf 'Usage: e404 kcal hsic <hue:0-1536> <sat:128-383> <val:128-383> <cont:128-383>\n' >&2
+            return 1
+        fi
+        _kh="$1"; _ks="$2"; _kv="$3"; _kc="$4"
+        # Match clamp bounds in drivers/gpu/drm/msm/msm_kcal_compat.c.
+        # Sesuaikan batas clamp dengan msm_kcal_compat.c.
+        for _pair in "hue:$_kh:0:1536" "sat:$_ks:128:383" "val:$_kv:128:383" "cont:$_kc:128:383"; do
+            _old_ifs="$IFS"
+            IFS=:
+            set -- $_pair
+            IFS="$_old_ifs"
+            case "$2" in
+                ''|*[!0-9]*)
+                    printf 'Invalid KCAL %s: %s (expected %s-%s)\n' "$1" "$2" "$3" "$4" >&2
+                    return 1
+                    ;;
+            esac
+            if [ "$2" -lt "$3" ] || [ "$2" -gt "$4" ]; then
+                printf 'KCAL %s out of range (%s-%s): %s\n' "$1" "$3" "$4" "$2" >&2
+                return 1
+            fi
+        done
+        write_node "$_kdir/kcal_hue" "$_kh" "KCAL Hue" || return 1
+        write_node "$_kdir/kcal_sat" "$_ks" "KCAL Sat" || return 1
+        write_node "$_kdir/kcal_val" "$_kv" "KCAL Val" || return 1
+        write_node "$_kdir/kcal_cont" "$_kc" "KCAL Cont" || return 1
+        printf 'KCAL HSIC set: (%s %s %s %s)\n' "$_kh" "$_ks" "$_kv" "$_kc"
         return 0
     fi
     if [ -n "$2" ] && [ -n "$3" ]; then
@@ -1055,7 +1089,7 @@ render_fetch() {
         "  ${W}Charging :${N} ${CHG_STR}${CHG_LIM_STR}" \
         "  ${W}Tuning   :${N} TCP=${TCP_CC}${QD_STR}${IO_STR}${HZ_STR} | FastChg=${FC_STR} | MGLRU=${MGLRU}" \
         "${C} ═════════════════════════════════════════════════════════════${N}"
-    [ "$E404_ROOT_MISSING" = "1" ] && printf '%s\n' "  ${Y}[!] Root not granted for Termux: grant in ReSukiSU or run 'su -c e404'${N}"
+    [ "$E404_ROOT_MISSING" = "1" ] && printf '%s\n' "  ${Y}[!] Root required: use BakaSU WebUI (e404_cli module) or run with root${N}"
     [ -n "$WATCH_HINT" ] && printf '%s\n' "  ${C}${WATCH_HINT}${N}"
     printf '\n'
 }
@@ -1490,6 +1524,208 @@ handle_clock() {
     esac
 }
 
+handle_dt2w() {
+    _dt_node="/sys/touchpanel/double_tap"
+    if [ ! -e "$_dt_node" ]; then
+        printf 'DT2W: node not found (%s)\n' "$_dt_node" >&2
+        return 1
+    fi
+    if [ -z "$1" ]; then
+        printf 'DT2W: %s\n' "$(read_val "$_dt_node")"
+        return 0
+    fi
+    _val=$(parse_bool "$1") || {
+        printf 'Invalid DT2W value: %s (use 0 or 1)\n' "$1" >&2
+        return 1
+    }
+    write_node "$_dt_node" "$_val" "Double Tap to Wake" || return 1
+    printf 'DT2W set: %s\n' "$_val"
+}
+
+set_boot_conf_key() {
+    _bk="$1"
+    _bv="$2"
+    _bconf="/data/adb/e404_boot.conf"
+    [ -d /data/adb ] || return 1
+    _btmp="${_bconf}.tmp.$$"
+    if [ -f "$_bconf" ]; then
+        grep -v "^${_bk}=" "$_bconf" > "$_btmp" 2>/dev/null || : > "$_btmp"
+    else
+        : > "$_btmp"
+    fi
+    printf '%s=%s\n' "$_bk" "$_bv" >> "$_btmp"
+    chmod 0644 "$_btmp" 2>/dev/null || true
+    mv -f "$_btmp" "$_bconf" 2>/dev/null || { rm -f "$_btmp" 2>/dev/null || true; return 1; }
+    return 0
+}
+
+restore_zram_swap() {
+    _rdsize="$1"
+    _rprio="$2"
+    _rcur_disk=$(read_val /sys/block/zram0/disksize)
+    if [ -z "$_rcur_disk" ] || [ "$_rcur_disk" = "0" ]; then
+        [ -n "$_rdsize" ] && [ "$_rdsize" -gt 0 ] 2>/dev/null && printf '%s\n' "$_rdsize" > /sys/block/zram0/disksize 2>/dev/null || return 1
+    fi
+    mkswap /dev/block/zram0 >/dev/null 2>&1 || return 1
+    if [ -n "$_rprio" ]; then
+        swapon -p "$_rprio" /dev/block/zram0 >/dev/null 2>&1 || swapon /dev/block/zram0 >/dev/null 2>&1 || return 1
+    else
+        swapon /dev/block/zram0 >/dev/null 2>&1 || return 1
+    fi
+    return 0
+}
+
+handle_mem() {
+    _zdir="/sys/block/zram0"
+    if [ -z "$1" ]; then
+        _za=$(extract_comp_algo "$_zdir/comp_algorithm")
+        _sw=$(read_val /proc/sys/vm/swappiness)
+        _pc=$(read_val /proc/sys/vm/page-cluster)
+        _ttl=$(read_val /sys/kernel/mm/lru_gen/min_ttl_ms)
+        printf 'MEM: ZRAM=%s | swappiness=%s | page_cluster=%s | mglru_ttl=%sms\n' \
+            "${_za:-N/A}" "${_sw:-N/A}" "${_pc:-N/A}" "${_ttl:-N/A}"
+        return 0
+    fi
+    case "$1" in
+        zram)
+            _algo="$2"
+            _boot_mode=0
+            [ "$3" = "--boot" ] && _boot_mode=1
+            [ -n "$_algo" ] || { printf 'Usage: e404 mem zram <lz4|zstd|lzo|lzo-rle> [--boot]\n' >&2; return 1; }
+            case "$_algo" in
+                lz4|zstd|lzo|lzo-rle) ;;
+                *) printf 'Unsupported ZRAM compressor: %s\n' "$_algo" >&2; return 1 ;;
+            esac
+            [ -w "$_zdir/comp_algorithm" ] || { printf 'ZRAM: comp_algorithm not writable\n' >&2; return 1; }
+            _cur_algo=$(extract_comp_algo "$_zdir/comp_algorithm")
+            if [ "$_cur_algo" = "$_algo" ]; then
+                # Clear stale queued ZRAM_ALGO when switching back to the live compressor.
+                # Hapus antrean ZRAM_ALGO lama saat user kembali ke kompresor aktif.
+                if [ -f /data/adb/e404_boot.conf ] && grep -q '^ZRAM_ALGO=' /data/adb/e404_boot.conf 2>/dev/null; then
+                    _bza=$(sed -n 's/^ZRAM_ALGO=//p' /data/adb/e404_boot.conf 2>/dev/null | head -n 1)
+                    [ "$_bza" != "$_algo" ] && set_boot_conf_key ZRAM_ALGO "$_algo" || true
+                fi
+                printf 'ZRAM compressor already set: %s\n' "$_algo"
+                return 0
+            fi
+            _avail_list=$(read_val "$_zdir/comp_algorithm")
+            case " $_avail_list " in
+                *" $_algo "*|*" [$_algo] "*) ;;
+                *) printf 'ZRAM compressor not built in: %s (avail: %s)\n' "$_algo" "$_avail_list" >&2; return 1 ;;
+            esac
+            _dsize=$(read_val "$_zdir/disksize")
+            _orig_kb=0
+            if [ -r "$_zdir/mm_stat" ]; then
+                read -r _orig_bytes _ < "$_zdir/mm_stat" 2>/dev/null || true
+                case "$_orig_bytes" in ''|*[!0-9]*) _orig_bytes=0 ;; esac
+                _orig_kb=$((_orig_bytes / 1024))
+            fi
+            _is_active=0
+            _swap_used_kb=0
+            _swap_prio=""
+            if [ -r /proc/swaps ]; then
+                while read -r _sdev _stype _ssize _sused _sprio _; do
+                    if [ "$_sdev" = "/dev/block/zram0" ]; then
+                        _is_active=1
+                        case "$_sused" in ''|*[!0-9]*) _swap_used_kb=0 ;; *) _swap_used_kb="$_sused" ;; esac
+                        case "$_sprio" in -*[0-9]*|[0-9]*) _swap_prio="$_sprio" ;; *) _swap_prio="" ;; esac
+                        break
+                    fi
+                done < /proc/swaps
+            fi
+            _used_kb="$_orig_kb"
+            [ "$_swap_used_kb" -gt "$_used_kb" ] && _used_kb="$_swap_used_kb"
+            _mem_avail_kb=$(awk '/MemAvailable:/ {print $2; exit}' /proc/meminfo 2>/dev/null)
+            case "$_mem_avail_kb" in ''|*[!0-9]*) _mem_avail_kb=$(awk '/MemFree:/ {print $2; exit}' /proc/meminfo 2>/dev/null) ;; esac
+            case "$_mem_avail_kb" in ''|*[!0-9]*) _mem_avail_kb=0 ;; esac
+            # Skip live swapoff when ZRAM is heavy to prevent WebUI freeze or OOM kill.
+            # Lewati swapoff langsung saat ZRAM penuh agar WebUI tidak freeze atau OOM.
+            _max_live_kb=262144
+            [ "$_boot_mode" -eq 1 ] && _max_live_kb=524288
+            _headroom_kb=1048576
+            if [ "$_is_active" -eq 1 ] && { [ "$_used_kb" -gt "$_max_live_kb" ] || [ "$_mem_avail_kb" -lt "$((_used_kb + _headroom_kb))" ]; }; then
+                if [ "$_boot_mode" -eq 0 ] && set_boot_conf_key ZRAM_ALGO "$_algo"; then
+                    printf 'ZRAM busy (%sMB used, %sMB free). Saved %s for next boot (active: %s)\n' \
+                        "$((_used_kb / 1024))" "$((_mem_avail_kb / 1024))" "$_algo" "$_cur_algo"
+                    return 2
+                fi
+                printf 'ZRAM busy (%sMB used, %sMB free); keeping %s\n' \
+                    "$((_used_kb / 1024))" "$((_mem_avail_kb / 1024))" "$_cur_algo" >&2
+                return 1
+            fi
+            if [ "$_is_active" -eq 1 ]; then
+                if command -v timeout >/dev/null 2>&1; then
+                    timeout 12 swapoff /dev/block/zram0 >/dev/null 2>&1
+                    _soff_rc=$?
+                else
+                    swapoff /dev/block/zram0 >/dev/null 2>&1
+                    _soff_rc=$?
+                fi
+                if [ "$_soff_rc" -ne 0 ]; then
+                    if [ "$_boot_mode" -eq 0 ] && set_boot_conf_key ZRAM_ALGO "$_algo"; then
+                        printf 'ZRAM: swapoff busy/timeout. Saved %s for next boot (active: %s)\n' "$_algo" "$_cur_algo"
+                        return 2
+                    fi
+                    printf 'ZRAM: swapoff failed (rc=%s), keeping %s\n' "$_soff_rc" "$_cur_algo" >&2
+                    return 1
+                fi
+            fi
+            if [ -w "$_zdir/reset" ]; then
+                printf '1\n' > "$_zdir/reset" 2>/dev/null || {
+                    restore_zram_swap "$_dsize" "$_swap_prio" || true
+                    printf 'ZRAM: reset failed (device busy)\n' >&2
+                    return 1
+                }
+            fi
+            if ! printf '%s\n' "$_algo" > "$_zdir/comp_algorithm" 2>/dev/null; then
+                printf '%s\n' "$_cur_algo" > "$_zdir/comp_algorithm" 2>/dev/null || true
+                restore_zram_swap "$_dsize" "$_swap_prio" || true
+                printf 'ZRAM: failed to switch to %s\n' "$_algo" >&2
+                return 1
+            fi
+            if [ -n "$_dsize" ] && [ "$_dsize" -gt 0 ] 2>/dev/null; then
+                if ! printf '%s\n' "$_dsize" > "$_zdir/disksize" 2>/dev/null; then
+                    printf '1\n' > "$_zdir/reset" 2>/dev/null || true
+                    printf '%s\n' "$_cur_algo" > "$_zdir/comp_algorithm" 2>/dev/null || true
+                    restore_zram_swap "$_dsize" "$_swap_prio" || true
+                    printf 'ZRAM: failed to init %s (rolled back to %s)\n' "$_algo" "$_cur_algo" >&2
+                    return 1
+                fi
+            fi
+            if ! restore_zram_swap "$_dsize" "$_swap_prio"; then
+                printf '1\n' > "$_zdir/reset" 2>/dev/null || true
+                printf '%s\n' "$_cur_algo" > "$_zdir/comp_algorithm" 2>/dev/null || true
+                restore_zram_swap "$_dsize" "$_swap_prio" || true
+                printf 'ZRAM: swapon failed for %s (rolled back to %s)\n' "$_algo" "$_cur_algo" >&2
+                return 1
+            fi
+            printf 'ZRAM compressor set: %s\n' "$_algo"
+            ;;
+        swappiness)
+            case "$2" in ''|*[!0-9]*) printf 'Invalid swappiness: %s (0-200)\n' "$2" >&2; return 1 ;; esac
+            [ "$2" -le 200 ] || { printf 'Swappiness out of range (0-200): %s\n' "$2" >&2; return 1; }
+            write_node /proc/sys/vm/swappiness "$2" "VM Swappiness" || return 1
+            printf 'Swappiness set: %s\n' "$2"
+            ;;
+        page_cluster)
+            case "$2" in ''|*[!0-9]*) printf 'Invalid page_cluster: %s (0-3)\n' "$2" >&2; return 1 ;; esac
+            [ "$2" -le 3 ] || { printf 'page_cluster out of range (0-3): %s\n' "$2" >&2; return 1; }
+            write_node /proc/sys/vm/page-cluster "$2" "VM Page Cluster" || return 1
+            printf 'page_cluster set: %s\n' "$2"
+            ;;
+        mglru_ttl)
+            case "$2" in ''|*[!0-9]*) printf 'Invalid mglru_ttl: %s (0-60000)\n' "$2" >&2; return 1 ;; esac
+            [ "$2" -le 60000 ] || { printf 'mglru_ttl out of range (0-60000): %s\n' "$2" >&2; return 1; }
+            write_node /sys/kernel/mm/lru_gen/min_ttl_ms "$2" "MGLRU Min TTL" || return 1
+            printf 'MGLRU min_ttl_ms set: %s\n' "$2"
+            ;;
+        *)
+            printf 'Unknown mem subcommand: %s (use zram|swappiness|page_cluster|mglru_ttl)\n' "$1" >&2
+            return 1
+            ;;
+    esac
+}
+
 handle_check() {
     SE_STATE="Unknown"
     [ -r /sys/fs/selinux/enforce ] && SE_RAW=$(read_val /sys/fs/selinux/enforce) && {
@@ -1502,6 +1738,9 @@ handle_check() {
     BPF_UNPRIV=$(read_val /proc/sys/kernel/unprivileged_bpf_disabled)
     ZRAM_ALG=$(read_val /sys/block/zram0/comp_algorithm)
     ZRAM_BD=$(read_val /sys/block/zram0/backing_dev)
+    VM_SWAP=$(read_val /proc/sys/vm/swappiness)
+    VM_PC=$(read_val /proc/sys/vm/page-cluster)
+    DT2W_VAL=$(read_val /sys/touchpanel/double_tap)
     MGLRU_EN=$(read_val /sys/kernel/mm/lru_gen/enabled)
     MGLRU_TTL=$(read_val /sys/kernel/mm/lru_gen/min_ttl_ms)
     ABOOST=$(read_val /sys/module/governor_msm_adreno_tz/parameters/adrenoboost)
@@ -1533,10 +1772,10 @@ handle_check() {
         "  ${W}Network   :${N} TCP=${TCP_CC:-N/A} | Qdisc=${DEF_QD:-N/A} | SCH_CAKE=${CAKE_STAT}" \
         "  ${W}MGLRU/THP :${N} mglru=${MGLRU_EN:-N/A} (ttl=${MGLRU_TTL:-N/A}ms) | thp=${THP_EN:-N/A}" \
         "  ${W}PSI Mem   :${N} ${PSI_MEM:-N/A}" \
-        "  ${W}ZRAM      :${N} ${ZRAM_ALG:-N/A} (writeback=${ZRAM_BD:-none})" \
+        "  ${W}ZRAM      :${N} ${ZRAM_ALG:-N/A} (writeback=${ZRAM_BD:-none}) | swap=${VM_SWAP:-N/A} pc=${VM_PC:-N/A}" \
         "  ${W}UFS sda   :${N} ${IO_SCHED:-N/A} | ra=${IO_RA:-N/A}KB | rot=${IO_ROT:-N/A}" \
         "  ${W}UFS 3.1 WB:${N} ${WB_INFO}" \
-        "  ${W}Display   :${N} HBM=${HBM_VAL:-N/A} | KCAL=${KCAL_RGB}" \
+        "  ${W}Display   :${N} HBM=${HBM_VAL:-N/A} | DT2W=${DT2W_VAL:-N/A} | KCAL=${KCAL_RGB}" \
         "  ${W}CPU / GPU :${N} FAS_prof=${FAS_PROF:-N/A} | AdrenoIdler=${A_IDLER:-N/A} | ABoost=${ABOOST:-N/A}" \
         "  ${W}TurboChg  :${N} force_fast_charge=${FC_EN:-N/A} (7A/33W+) | chgstop=${CHG_LIM:-Off}" \
         "${C} ═══════════════════════════════════════════════════════════${N}" \
@@ -1560,7 +1799,9 @@ case "$1" in
     clock|clk|freq) shift; handle_clock "$@" ;;
     fc) handle_fc "$2" ;;
     hbm) handle_hbm "$2" ;;
-    kcal) handle_kcal "$2" "$3" "$4" ;;
+    dt2w) handle_dt2w "$2" ;;
+    kcal) shift; handle_kcal "$@" ;;
+    mem) shift; handle_mem "$@" ;;
     chgstop|charge) handle_chgstop "$2" ;;
     wb) handle_wb "$2" ;;
     net) handle_net "$2" "$3" "$4" ;;
