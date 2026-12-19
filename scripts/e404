@@ -474,10 +474,12 @@ handle_wb() {
         _wbcu=$(read_val "$_udir/wb_cur_buf")
         _wblt=$(read_val "$_udir/wb_life_time_est")
         _pct_str=""
-        if [ -n "$_wbav" ]; then
-            _pct=$((_wbav * 10)) 2>/dev/null || _pct=""
-            [ -n "$_pct" ] && _pct_str=" (${_pct}% free)"
-        fi
+        case "$_wbav" in
+            0x*|0X*|[0-9]*)
+                _pct=$((_wbav * 10)) 2>/dev/null || _pct=""
+                [ -n "$_pct" ] && _pct_str=" (${_pct}% free)"
+                ;;
+        esac
         case "$_wbon" in
             1) _wb_s="On (1)" ;;
             0) _wb_s="Off (0)" ;;
