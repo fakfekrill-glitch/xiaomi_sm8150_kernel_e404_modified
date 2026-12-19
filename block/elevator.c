@@ -247,6 +247,10 @@ int elevator_init(struct request_queue *q, char *name)
 				"Default I/O scheduler not found. " \
 				"Using noop.\n");
 			e = elevator_get(q, "noop", false);
+			// Guard against NULL deref when no SQ scheduler is built in.
+			// Cegah crash NULL deref jika tidak ada scheduler SQ yang aktif.
+			if (!e)
+				return 0;
 		}
 	}
 

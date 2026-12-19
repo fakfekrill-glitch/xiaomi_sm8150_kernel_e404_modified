@@ -37,7 +37,13 @@ P_FC=""
 P_CHGSTOP=""
 P_WB=""
 P_HBM=""
+P_DT2W=""
 P_KCAL=""
+P_KCAL_HSIC=""
+P_ZRAM=""
+P_SWAPPINESS=""
+P_PAGE_CLUSTER=""
+P_MGLRU_TTL=""
 P_CPU0_MIN=""
 P_CPU0_MAX=""
 P_CPU4_MIN=""
@@ -59,7 +65,13 @@ while IFS='=' read -r _k _v || [ -n "$_k" ]; do
         CHG_STOP) P_CHGSTOP="$_v" ;;
         UFS_WB) P_WB="$_v" ;;
         HBM) P_HBM="$_v" ;;
+        DT2W) P_DT2W="$_v" ;;
         KCAL_RGB) P_KCAL="$_v" ;;
+        KCAL_HSIC) P_KCAL_HSIC="$_v" ;;
+        ZRAM_ALGO) P_ZRAM="$_v" ;;
+        SWAPPINESS) P_SWAPPINESS="$_v" ;;
+        PAGE_CLUSTER) P_PAGE_CLUSTER="$_v" ;;
+        MGLRU_TTL) P_MGLRU_TTL="$_v" ;;
         CPU0_MIN) P_CPU0_MIN="$_v" ;;
         CPU0_MAX) P_CPU0_MAX="$_v" ;;
         CPU4_MIN) P_CPU4_MIN="$_v" ;;
@@ -145,6 +157,40 @@ esac
 case "$P_HBM" in
     0|1) /system/bin/sh "$E404_BIN" hbm "$P_HBM" >/dev/null 2>&1 || true ;;
 esac
+
+case "$P_DT2W" in
+    0|1) /system/bin/sh "$E404_BIN" dt2w "$P_DT2W" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_ZRAM" in
+    lz4|zstd|lzo|lzo-rle)
+        /system/bin/sh "$E404_BIN" mem zram "$P_ZRAM" --boot >/dev/null 2>&1 || true
+        ;;
+esac
+
+case "$P_SWAPPINESS" in
+    ''|*[!0-9]*) ;;
+    *) /system/bin/sh "$E404_BIN" mem swappiness "$P_SWAPPINESS" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_PAGE_CLUSTER" in
+    0|1|2|3) /system/bin/sh "$E404_BIN" mem page_cluster "$P_PAGE_CLUSTER" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_MGLRU_TTL" in
+    ''|*[!0-9]*) ;;
+    *) /system/bin/sh "$E404_BIN" mem mglru_ttl "$P_MGLRU_TTL" >/dev/null 2>&1 || true ;;
+esac
+
+if [ -n "$P_KCAL_HSIC" ]; then
+    _old_ifs="$IFS"
+    IFS=/
+    set -- $P_KCAL_HSIC
+    IFS="$_old_ifs"
+    if [ "$#" -eq 4 ]; then
+        /system/bin/sh "$E404_BIN" kcal hsic "$1" "$2" "$3" "$4" >/dev/null 2>&1 || true
+    fi
+fi
 
 if [ -n "$P_KCAL" ]; then
     _old_ifs="$IFS"

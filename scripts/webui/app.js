@@ -4,7 +4,7 @@
   const E404_FIND_SHELL = [
     'export E404_NO_SU=1',
     'E404_BIN=""',
-    'for _b in /data/adb/modules/e404_cli/system/bin/e404 /data/adb/ksu/bin/e404 /system/bin/e404 /data/data/com.termux/files/usr/bin/e404; do',
+    'for _b in /data/adb/modules/e404_cli/system/bin/e404 /data/adb/ksu/bin/e404 /system/bin/e404; do',
     '  [ -x "$_b" ] && E404_BIN="$_b" && break',
     "done",
   ].join("\n");
@@ -46,7 +46,7 @@
     "for _h in /sys/class/drm/card0-DSI-1/hbm /sys/class/backlight/panel0-backlight/hbm_mode /sys/devices/platform/soc/soc:qcom,dsi-display-primary/hbm /sys/devices/platform/soc/soc:qcom,dsi-display*/hbm /sys/class/drm/card*-DSI-*/hbm /sys/class/backlight/*/hbm_mode; do [ -e \"$_h\" ] && HBM_NODE=\"$_h\" && break; done",
     "kv _hbm_node \"$HBM_NODE\"",
     "TC_BIN=\"\"",
-    "for _t in /system/bin/tc /vendor/bin/tc /data/data/com.termux/files/usr/bin/tc; do [ -x \"$_t\" ] && TC_BIN=\"$_t\" && break; done",
+    "for _t in /system/bin/tc /vendor/bin/tc; do [ -x \"$_t\" ] && TC_BIN=\"$_t\" && break; done",
     "kv _tc_bin \"$TC_BIN\"",
     "kv mod_ver \"$(sed -n 's/^version=//p' /data/adb/modules/e404_cli/module.prop 2>/dev/null | head -n 1)\"",
     "kv mod_code \"$(sed -n 's/^versionCode=//p' /data/adb/modules/e404_cli/module.prop 2>/dev/null | head -n 1)\"",
@@ -101,6 +101,7 @@
       "SDIR=/data/local/tmp; [ -d /data/adb ] && SDIR=/data/adb",
       "rv \"$SDIR/e404_chgstop.limit\" chgstop",
       "kv boot_conf \"$([ -s /data/adb/e404_boot.conf ] && echo 1 || echo 0)\"",
+      "kv boot_zram \"$(sed -n 's/^ZRAM_ALGO=//p' /data/adb/e404_boot.conf 2>/dev/null | head -n 1)\"",
     ];
     if (s._ufs_dir) {
       lines.push(
@@ -113,8 +114,12 @@
     if (s._hbm_node) lines.push("rv \"" + s._hbm_node + "\" hbm");
     else lines.push("kv hbm \"\"");
     lines.push(
+      "rv /sys/touchpanel/double_tap dt2w",
+      "rv /proc/sys/vm/swappiness vm_swap",
+      "rv /proc/sys/vm/page-cluster vm_pc",
+      "rv /sys/kernel/mm/lru_gen/min_ttl_ms mglru_ttl",
       "KDIR=/sys/module/msm_kcal_compat/parameters",
-      "if [ -r \"$KDIR/kcal_red\" ]; then IFS= read -r _kr < \"$KDIR/kcal_red\" || true; IFS= read -r _kg < \"$KDIR/kcal_green\" || true; IFS= read -r _kb < \"$KDIR/kcal_blue\" || true; kv kcal \"${_kr}/${_kg}/${_kb}\"; fi",
+      "if [ -r \"$KDIR/kcal_red\" ]; then IFS= read -r _kr < \"$KDIR/kcal_red\" || true; IFS= read -r _kg < \"$KDIR/kcal_green\" || true; IFS= read -r _kb < \"$KDIR/kcal_blue\" || true; IFS= read -r _kh < \"$KDIR/kcal_hue\" || true; IFS= read -r _ks < \"$KDIR/kcal_sat\" || true; IFS= read -r _kv < \"$KDIR/kcal_val\" || true; IFS= read -r _kc < \"$KDIR/kcal_cont\" || true; kv kcal \"${_kr}/${_kg}/${_kb}\"; kv kcal_hsic \"${_kh:-0}/${_ks:-255}/${_kv:-255}/${_kc:-255}\"; fi",
       "rv /proc/sys/net/ipv4/tcp_congestion_control tcp_cc",
       "rv /proc/sys/net/core/default_qdisc qdisc_def"
     );
@@ -198,15 +203,20 @@
     wb_cur: "2",
     wb_life: "0x01",
     hbm: "0",
+    dt2w: "1",
+    vm_swap: "100",
+    vm_pc: "0",
+    mglru_ttl: "0",
     kcal: "256/256/256",
+    kcal_hsic: "0/255/255/255",
     tcp_cc: "bbr",
     tcp_avail: "reno bbr bbrplus westwood",
     qdisc_def: "fq_codel",
     cake_st: "builtin",
     iface: "wlan0",
     ip4: "192.168.1.42",
-    mod_ver: "v7.0",
-    mod_code: "70",
+    mod_ver: "v7.7",
+    mod_code: "77",
     k_variant: "BPF",
     k_build: "Neutron Clang 24.0.0",
     net_raw: "qdisc mq 0: root|qdisc fq_codel 0: parent :1",
@@ -221,24 +231,49 @@
   const GH_CACHE_KEY = "e404_gh_updates_v1";
   const GH_CACHE_TTL_MS = 30 * 60 * 1000;
 
+  function safeGetStorage(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function safeSetStorage(key, val) {
+    try {
+      localStorage.setItem(key, val);
+    } catch (_) {}
+  }
+
+  function setText(el, val) {
+    if (el && el.textContent !== val) el.textContent = val;
+  }
+
   let cbSeq = 0;
   let lang = "en";
   let theme = "dark";
   let liveEnabled = true;
-  let autoSaveBoot = localStorage.getItem("e404_autosave_boot") !== "0";
+  let autoSaveBoot = safeGetStorage("e404_autosave_boot") !== "0";
   let pollTimer = null;
+  let pollStartedAt = 0;
   let toastTimer = null;
   let bootSaveTimer = null;
+  let glintTimer = null;
   let prevCpu = null;
   let currentState = {};
   let staticMeta = null;
   let pollInFlight = false;
   let activeCmdCount = 0;
+  let zramBusy = false;
   let mutationEpoch = 0;
   let cmdChain = Promise.resolve();
   let kcalDirty = false;
+  let hsicDirty = false;
+  let memDirty = false;
   let clocksDirty = false;
   let lastSyncedKcal = "";
+  let lastSyncedHsic = "";
+  let lastSyncedPc = "0";
   let previewTick = 0;
   let activateTabFn = null;
   let lastRenderedVariant = "";
@@ -303,10 +338,23 @@
 
   const hasBridge = () => typeof window.ksu === "object" && typeof window.ksu.exec === "function";
 
+  function triggerGlassGlint() {
+    const chrome = document.querySelector(".liquid-chrome");
+    if (!chrome) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    chrome.classList.remove("glass-glint");
+    void chrome.offsetWidth;
+    chrome.classList.add("glass-glint");
+    if (glintTimer) clearTimeout(glintTimer);
+    glintTimer = setTimeout(() => {
+      chrome.classList.remove("glass-glint");
+    }, 360);
+  }
+
   function applyTheme(nextTheme) {
     theme = nextTheme === "light" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("e404_theme", theme);
+    safeSetStorage("e404_theme", theme);
     const meta = document.getElementById("meta-color-scheme");
     if (meta) meta.setAttribute("content", theme === "light" ? "light dark" : "dark light");
 
@@ -327,7 +375,7 @@
   }
 
   function detectInitialLang() {
-    const saved = localStorage.getItem("e404_lang");
+    const saved = safeGetStorage("e404_lang");
     const dict = window.E404_I18N || {};
     if (saved && dict[saved]) return saved;
     const nav = (navigator.language || "en").toLowerCase();
@@ -350,7 +398,7 @@
       refBtn.setAttribute("title", t("refresh"));
     }
     applyTheme(theme);
-    renderState(currentState);
+    renderState(currentState, true);
     updateCpuBenchUI();
     updateGpuBenchUI();
     renderUpdatesUI();
@@ -606,6 +654,29 @@
     });
   }
 
+  function renderLiveChartsOnly(s) {
+    const overviewPanel = document.getElementById("panel-overview");
+    if (overviewPanel && overviewPanel.hidden) return;
+    const gpuMaxMhz = parseInt(s._gpuHwMax, 10)
+      ? Math.round(parseInt(s._gpuHwMax, 10) / 1000000)
+      : parseInt(s.gpu_max, 10)
+        ? Math.round(parseInt(s.gpu_max, 10) / 1000000)
+        : 585;
+    drawLiveLineChart("svg-chart-cpu", liveHistory.cpu, 100, "var(--chart-cpu)");
+    drawLiveLineChart("svg-chart-gpu", liveHistory.gpu, gpuMaxMhz, "var(--chart-gpu)");
+    const chgCeil = Math.max(10, Math.ceil(Math.max(...liveHistory.chg, 5) * 1.2));
+    drawLiveLineChart("svg-chart-chg", liveHistory.chg, chgCeil, "var(--chart-chg)");
+
+    const cpuTemp = formatTempC(s.cpu_temp);
+    const gpuTemp = formatTempC(s.gpu_temp);
+    const cpuMaxMhz = parseInt(s.cpu7_max, 10) ? Math.round(parseInt(s.cpu7_max, 10) / 1000) : 2957;
+    setText(document.getElementById("val-cpu-temp"), cpuTemp !== null ? cpuTemp.toFixed(1) + " C" : "-- C");
+    setText(document.getElementById("meta-chart-cpu"), "0 - 100% | Prime max " + cpuMaxMhz + " MHz");
+    setText(document.getElementById("val-gpu-temp"), gpuTemp !== null ? gpuTemp.toFixed(1) + " C" : "-- C");
+    setText(document.getElementById("meta-chart-gpu"), "0 - " + gpuMaxMhz + " MHz");
+    setText(document.getElementById("meta-chart-chg"), "0W - " + chgCeil + "W");
+  }
+
   function recordTelemetryCharts(s) {
     const cpuPctNum = parseInt(String(s.cpuPct || "0").replace(/[^0-9]/g, ""), 10) || 0;
     const gpuClkMhz = parseInt(s.gpu_clk, 10) ? Math.round(parseInt(s.gpu_clk, 10) / 1000000) : 0;
@@ -649,12 +720,12 @@
     const cpuTemp = formatTempC(s.cpu_temp);
     const gpuTemp = formatTempC(s.gpu_temp);
     const cpuMaxMhz = parseInt(s.cpu7_max, 10) ? Math.round(parseInt(s.cpu7_max, 10) / 1000) : 2957;
-    document.getElementById("val-cpu-temp").textContent = cpuTemp !== null ? cpuTemp.toFixed(1) + " C" : "-- C";
-    document.getElementById("meta-chart-cpu").textContent = "0 - 100% | Prime max " + cpuMaxMhz + " MHz";
-    document.getElementById("val-gpu-temp").textContent = gpuTemp !== null ? gpuTemp.toFixed(1) + " C" : "-- C";
-    document.getElementById("meta-chart-gpu").textContent = "0 - " + gpuMaxMhz + " MHz";
-    document.getElementById("val-bat-watt").textContent = (signedWatt > 0 ? "+" : "") + signedWatt.toFixed(1) + " W";
-    document.getElementById("meta-chart-chg").textContent = "0W - " + chgCeil + "W";
+    setText(document.getElementById("val-cpu-temp"), cpuTemp !== null ? cpuTemp.toFixed(1) + " C" : "-- C");
+    setText(document.getElementById("meta-chart-cpu"), "0 - 100% | Prime max " + cpuMaxMhz + " MHz");
+    setText(document.getElementById("val-gpu-temp"), gpuTemp !== null ? gpuTemp.toFixed(1) + " C" : "-- C");
+    setText(document.getElementById("meta-chart-gpu"), "0 - " + gpuMaxMhz + " MHz");
+    setText(document.getElementById("val-bat-watt"), (signedWatt > 0 ? "+" : "") + signedWatt.toFixed(1) + " W");
+    setText(document.getElementById("meta-chart-chg"), "0W - " + chgCeil + "W");
   }
 
   function formatTcpLabel(algo) {
@@ -698,7 +769,7 @@
     if (txt) txt.textContent = isOn ? t("stateOn") : t("stateOff");
   }
 
-  function renderState(s) {
+  function renderState(s, skipChartRecord = false) {
     if (!s || Object.keys(s).length === 0) return;
 
     const previewBanner = document.getElementById("preview-banner");
@@ -751,7 +822,7 @@
     const currMa = s.bat_curr ? Math.round(parseInt(s.bat_curr, 10) / 1000) : "--";
     document.getElementById("val-bat-main").textContent = cap + "% (" + bStat + ")";
     document.getElementById("val-bat-detail").textContent = tempC + " C | " + voltMv + " mV | " + currMa + " mA";
-    recordTelemetryCharts(s);
+    if (!skipChartRecord) recordTelemetryCharts(s);
 
     const effProf = resolveLocked("fas_prof", s.fas_prof);
     let prof = "custom";
@@ -863,6 +934,33 @@
     setSwitchState("sw-autosave", autoSaveBoot);
 
     setSwitchState("sw-hbm", isHbmOn(resolveLocked("hbm", s.hbm)));
+    setSwitchState("sw-dt2w", resolveLocked("dt2w", s.dt2w) === "1");
+
+    const activeZram = extractBracketed(s.zram_algo);
+    const dispZram = resolveLocked("zram_algo", activeZram);
+    document.querySelectorAll(".zram-btn").forEach((btn) => {
+      const z = btn.getAttribute("data-zram");
+      btn.setAttribute("aria-pressed", z === dispZram ? "true" : "false");
+    });
+    const vmSwap = s.vm_swap || "100";
+    const vmPc = s.vm_pc || "0";
+    const vmTtl = s.mglru_ttl || "0";
+    const queuedZram = s.boot_zram && s.boot_zram !== dispZram && /^(lz4|zstd|lzo|lzo-rle)$/.test(s.boot_zram) ? s.boot_zram : "";
+    document.getElementById("val-mem-badge").textContent = (queuedZram ? dispZram + " -> " + queuedZram + " (" + t("zramRebootWord") + ")" : (dispZram || "lz4")) + " | swap " + vmSwap;
+    if (!memDirty) {
+      const rngSw = document.getElementById("rng-swappiness");
+      const numSw = document.getElementById("num-swappiness");
+      if (rngSw && document.activeElement !== rngSw) rngSw.value = vmSwap;
+      if (numSw) numSw.textContent = vmSwap;
+      const rngTtl = document.getElementById("rng-mglru-ttl");
+      const numTtl = document.getElementById("num-mglru-ttl");
+      if (rngTtl && document.activeElement !== rngTtl) rngTtl.value = vmTtl;
+      if (numTtl) numTtl.textContent = vmTtl + "ms";
+      lastSyncedPc = vmPc;
+      document.querySelectorAll(".pc-btn").forEach((btn) => {
+        btn.setAttribute("aria-pressed", btn.getAttribute("data-pc") === vmPc ? "true" : "false");
+      });
+    }
 
     const kcalText = s.kcal || "256/256/256";
     document.getElementById("val-kcal-badge").textContent = kcalText;
@@ -871,6 +969,20 @@
       if (rgb.length === 3 && rgb.every((v) => !Number.isNaN(v))) {
         syncRgbInputs(rgb[0], rgb[1], rgb[2], true);
         lastSyncedKcal = kcalText;
+      }
+    }
+    const hsicText = s.kcal_hsic || "0/255/255/255";
+    if (!hsicDirty && hsicText !== lastSyncedHsic) {
+      const hs = hsicText.split("/").map((v) => parseInt(v, 10));
+      if (hs.length === 4 && hs.every((v) => !Number.isNaN(v))) {
+        [["hue", hs[0], 0, 1536], ["sat", hs[1], 128, 383], ["val", hs[2], 128, 383], ["cont", hs[3], 128, 383]].forEach(([k, val, mn, mx]) => {
+          const rng = document.getElementById("rng-kcal-" + k);
+          const num = document.getElementById("num-kcal-" + k);
+          const c = Math.max(mn, Math.min(mx, val));
+          if (rng && document.activeElement !== rng) rng.value = String(c);
+          if (num) num.textContent = String(rng ? rng.value : c);
+        });
+        lastSyncedHsic = hsicText;
       }
     }
     renderUpdatesStatusCards(s);
@@ -920,8 +1032,12 @@
       renderState(currentState);
       return;
     }
-    if (!force && (pollInFlight || activeCmdCount > 0)) return;
+    // Escape a stuck poll if the Android WebView drops a callback.
+    // Lepas poll macet jika WebView Android menjatuhkan callback.
+    if (!force && ((pollInFlight && Date.now() - pollStartedAt < 10000) || activeCmdCount > 0)) return;
+    if (!force && (benchState.cpu.running || benchState.gpu.running)) return;
     pollInFlight = true;
+    pollStartedAt = Date.now();
     const reqEpoch = mutationEpoch;
     try {
       if (!staticMeta) {
@@ -948,6 +1064,9 @@
         currentState = merged;
         renderState(currentState);
       }
+    } catch (_) {
+      // Keep UI alive if a malformed sysfs read or bridge error occurs.
+      // Jaga UI tetap hidup bila ada pembacaan sysfs rusak atau error bridge.
     } finally {
       pollInFlight = false;
     }
@@ -1089,7 +1208,16 @@
     if (s.chgstop && /^(?:[5-9][0-9]|100)$/.test(s.chgstop)) lines.push("CHG_STOP=" + s.chgstop);
     if (s.wb_on === "0" || s.wb_on === "1") lines.push("UFS_WB=" + s.wb_on);
     if (s.hbm !== undefined && s.hbm !== "") lines.push("HBM=" + (isHbmOn(s.hbm) ? "1" : "0"));
+    if (s.dt2w === "0" || s.dt2w === "1") lines.push("DT2W=" + s.dt2w);
+    const activeZram = extractBracketed(s.zram_algo);
+    const bootZram = s.boot_zram && /^(lz4|zstd|lzo|lzo-rle)$/.test(s.boot_zram) ? s.boot_zram : "";
+    if (bootZram && bootZram !== activeZram) lines.push("ZRAM_ALGO=" + bootZram);
+    else if (activeZram && /^(lz4|zstd|lzo|lzo-rle)$/.test(activeZram)) lines.push("ZRAM_ALGO=" + activeZram);
+    if (s.vm_swap !== undefined && /^\d{1,3}$/.test(s.vm_swap)) lines.push("SWAPPINESS=" + s.vm_swap);
+    if (s.vm_pc !== undefined && /^[0-3]$/.test(s.vm_pc)) lines.push("PAGE_CLUSTER=" + s.vm_pc);
+    if (s.mglru_ttl !== undefined && /^\d{1,5}$/.test(s.mglru_ttl)) lines.push("MGLRU_TTL=" + s.mglru_ttl);
     if (s.kcal && /^\d{1,3}\/\d{1,3}\/\d{1,3}$/.test(s.kcal)) lines.push("KCAL_RGB=" + s.kcal);
+    if (s.kcal_hsic && /^\d{1,4}\/\d{1,3}\/\d{1,3}\/\d{1,3}$/.test(s.kcal_hsic)) lines.push("KCAL_HSIC=" + s.kcal_hsic);
     return lines.join("\\n");
   }
 
@@ -1133,12 +1261,14 @@
     }, 400);
   }
 
-  function runE404Command(args, label, lockSpec) {
+  function runE404Command(args, label, lockSpec, opts) {
     if (!hasBridge()) {
       renderState(currentState);
       showToast(t("readonlyMsg"), "error");
       return Promise.resolve();
     }
+    const timeoutMs = (opts && opts.timeoutMs) || 6000;
+    const onDone = opts && typeof opts.onDone === "function" ? opts.onDone : null;
     mutationEpoch += 1;
     const myEpoch = mutationEpoch;
     if (lockSpec && lockSpec.key) {
@@ -1148,8 +1278,9 @@
       activeCmdCount += 1;
       try {
         const cmd = E404_FIND_SHELL + "\n" + '[ -n "$E404_BIN" ] || { echo "e404 binary missing" >&2; exit 1; }\n' + '"$E404_BIN" ' + args;
-        const res = await execShell(cmd);
+        const res = await execShell(cmd, timeoutMs);
         const out = (res.stdout || res.stderr || "").trim();
+        if (onDone) onDone(res);
         if (res.errno === 0) {
           const prettyOut = out.replace(/TCP Congestion:\s*bbr\b/gi, "TCP Congestion: BBRv3");
           showToast(prettyOut || label + ": " + t("appliedMsg"), "ok");
@@ -1157,6 +1288,10 @@
             await refreshTelemetry(true);
             if (autoSaveBoot) scheduleAutoBootSave();
           }
+        } else if (res.errno === 2) {
+          if (lockSpec && lockSpec.key) controlLocks.delete(lockSpec.key);
+          showToast(out || label + ": " + t("zramQueuedMsg"), "ok");
+          await refreshTelemetry(true);
         } else {
           if (lockSpec && lockSpec.key) controlLocks.delete(lockSpec.key);
           showToast(out || t("cmdFailed"), "error");
@@ -1978,7 +2113,7 @@
       if (hasBridge() && (url === GH_RELEASES_API || url === GH_COMMITS_API)) {
         const shellCmd = [
           'CURL_BIN=""',
-          "for _c in /system/bin/curl /vendor/bin/curl /data/data/com.termux/files/usr/bin/curl; do",
+          "for _c in /system/bin/curl /vendor/bin/curl; do",
           '  [ -x "$_c" ] && CURL_BIN="$_c" && break',
           "done",
           '[ -n "$CURL_BIN" ] || { command -v curl >/dev/null 2>&1 && CURL_BIN=curl; }',
@@ -2395,10 +2530,20 @@
         tb.setAttribute("aria-selected", selected ? "true" : "false");
         tb.setAttribute("tabindex", selected ? "0" : "-1");
         const panel = document.getElementById(tb.getAttribute("aria-controls"));
-        if (panel) panel.hidden = !selected;
+        if (panel) {
+          panel.hidden = !selected;
+          if (selected) {
+            panel.classList.remove("panel-animate");
+            void panel.offsetWidth;
+            panel.classList.add("panel-animate");
+          }
+        }
       });
-      if (tab && (tab.id === "tab-overview" || tab.id === "tab-network")) {
-        renderState(currentState);
+      triggerGlassGlint();
+      if (tab && tab.id === "tab-overview") {
+        renderLiveChartsOnly(currentState);
+      } else if (tab && tab.id === "tab-network") {
+        renderState(currentState, true);
       } else {
         renderUpdatesStatusCards(currentState);
       }
@@ -2425,13 +2570,14 @@
   function bindEvents() {
     document.getElementById("btn-theme").addEventListener("click", () => {
       applyTheme(theme === "dark" ? "light" : "dark");
+      triggerGlassGlint();
     });
 
     const langSel = document.getElementById("lang-select");
     langSel.value = lang;
     langSel.addEventListener("change", () => {
       lang = langSel.value;
-      localStorage.setItem("e404_lang", lang);
+      safeSetStorage("e404_lang", lang);
       applyTranslations();
     });
 
@@ -2521,7 +2667,7 @@
 
     document.getElementById("sw-autosave").addEventListener("click", () => {
       autoSaveBoot = !autoSaveBoot;
-      localStorage.setItem("e404_autosave_boot", autoSaveBoot ? "1" : "0");
+      safeSetStorage("e404_autosave_boot", autoSaveBoot ? "1" : "0");
       setSwitchState("sw-autosave", autoSaveBoot);
     });
     document.getElementById("btn-boot-save").addEventListener("click", () => saveBootConfig(false));
@@ -2532,6 +2678,95 @@
       const val = next ? "1" : "0";
       setSwitchState("sw-hbm", next);
       runE404Command("hbm " + val, "Display HBM", { key: "hbm", value: val });
+    });
+
+    document.getElementById("sw-dt2w").addEventListener("click", () => {
+      const next = document.getElementById("sw-dt2w").getAttribute("aria-checked") !== "true";
+      const val = next ? "1" : "0";
+      setSwitchState("sw-dt2w", next);
+      runE404Command("dt2w " + val, "DT2W", { key: "dt2w", value: val });
+    });
+
+    document.querySelectorAll(".zram-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (zramBusy) return;
+        const algo = btn.getAttribute("data-zram");
+        if (!algo) return;
+        const zramBtns = document.querySelectorAll(".zram-btn");
+        // Guard only ZRAM buttons during switch so other controls stay responsive.
+        // Batasi hanya tombol ZRAM saat switching agar kontrol lain tetap responsif.
+        zramBusy = true;
+        zramBtns.forEach((b) => {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+          b.style.opacity = b === btn ? "1" : "0.6";
+        });
+        runE404Command("mem zram " + algo, "ZRAM: " + algo, { key: "zram_algo", value: algo }, {
+          timeoutMs: 22000,
+          onDone: (res) => {
+            zramBusy = false;
+            zramBtns.forEach((b) => { b.style.opacity = ""; });
+            if (res.errno === 0) {
+              currentState.boot_zram = algo;
+            } else if (res.errno === 2) {
+              currentState.boot_zram = algo;
+              currentState.boot_conf = "1";
+            }
+          },
+        }).finally(() => {
+          zramBusy = false;
+          zramBtns.forEach((b) => { b.style.opacity = ""; });
+        });
+      });
+    });
+
+    const rngSw = document.getElementById("rng-swappiness");
+    const numSw = document.getElementById("num-swappiness");
+    rngSw.addEventListener("input", () => {
+      memDirty = true;
+      numSw.textContent = rngSw.value;
+    });
+    const rngTtl = document.getElementById("rng-mglru-ttl");
+    const numTtl = document.getElementById("num-mglru-ttl");
+    rngTtl.addEventListener("input", () => {
+      memDirty = true;
+      numTtl.textContent = rngTtl.value + "ms";
+    });
+    document.querySelectorAll(".pc-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pc = btn.getAttribute("data-pc");
+        if (pc === null) return;
+        memDirty = true;
+        lastSyncedPc = pc;
+        document.querySelectorAll(".pc-btn").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+      });
+    });
+    document.getElementById("btn-mem-apply").addEventListener("click", () => {
+      const sw = Math.max(0, Math.min(200, parseInt(rngSw.value, 10) || 0));
+      const ttl = Math.max(0, Math.min(60000, parseInt(rngTtl.value, 10) || 0));
+      const pc = /^[0-3]$/.test(lastSyncedPc) ? lastSyncedPc : "0";
+      memDirty = false;
+      runE404Command("mem swappiness " + sw, "Swappiness");
+      runE404Command("mem page_cluster " + pc, "Page Cluster");
+      runE404Command("mem mglru_ttl " + ttl, "MGLRU TTL");
+    });
+
+    ["hue", "sat", "val", "cont"].forEach((k) => {
+      const rng = document.getElementById("rng-kcal-" + k);
+      const num = document.getElementById("num-kcal-" + k);
+      if (!rng || !num) return;
+      rng.addEventListener("input", () => {
+        hsicDirty = true;
+        num.textContent = rng.value;
+      });
+    });
+    document.getElementById("btn-kcal-hsic-apply").addEventListener("click", () => {
+      const h = Math.max(0, Math.min(1536, parseInt(document.getElementById("rng-kcal-hue").value, 10) || 0));
+      const sa = Math.max(128, Math.min(383, parseInt(document.getElementById("rng-kcal-sat").value, 10) || 255));
+      const va = Math.max(128, Math.min(383, parseInt(document.getElementById("rng-kcal-val").value, 10) || 255));
+      const co = Math.max(128, Math.min(383, parseInt(document.getElementById("rng-kcal-cont").value, 10) || 255));
+      hsicDirty = false;
+      lastSyncedHsic = "";
+      runE404Command("kcal hsic " + h + " " + sa + " " + va + " " + co, "KCAL HSIC");
     });
 
     document.querySelectorAll(".kcal-preset").forEach((btn) => {
@@ -2654,9 +2889,30 @@
       pollTimer = null;
     }
     if (liveEnabled && hasBridge() && !document.hidden) {
-      pollTimer = setInterval(() => refreshTelemetry(false), 1500);
+      pollTimer = setInterval(() => refreshTelemetry(false), 2000);
     }
   }
+
+  window.addEventListener("error", () => {
+    pollInFlight = false;
+  });
+
+  window.addEventListener("unhandledrejection", (ev) => {
+    pollInFlight = false;
+    if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
+  });
+
+  window.addEventListener("pagehide", () => {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    if (toastTimer) clearTimeout(toastTimer);
+    if (bootSaveTimer) clearTimeout(bootSaveTimer);
+    if (glintTimer) clearTimeout(glintTimer);
+    if (benchState.cpu.running) stopCpuBench("stopped");
+    if (benchState.gpu.running) stopGpuBench("stopped");
+  });
 
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && liveEnabled && hasBridge()) {
@@ -2672,7 +2928,7 @@
       } catch (_) {}
     }
     lang = detectInitialLang();
-    const savedTheme = localStorage.getItem("e404_theme");
+    const savedTheme = safeGetStorage("e404_theme");
     theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
     setupTabs();
     bindEvents();

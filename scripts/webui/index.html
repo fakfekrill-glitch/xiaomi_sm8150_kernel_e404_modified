@@ -30,7 +30,7 @@
         </div>
 
         <div class="header-actions">
-          <button type="button" id="btn-theme" class="chrome-btn" aria-pressed="true" aria-label="Switch to Light Mode">
+          <button type="button" id="btn-theme" class="chrome-btn" aria-pressed="true" aria-label="Switch to light mode">
             <span class="theme-icon" id="theme-icon" aria-hidden="true"></span>
             <span id="theme-label">Dark</span>
           </button>
@@ -45,6 +45,10 @@
             <option value="ru">RU</option>
             <option value="es">ES</option>
             <option value="pt">PT</option>
+            <option value="tr">TR</option>
+            <option value="vi">VI</option>
+            <option value="de">DE</option>
+            <option value="fr">FR</option>
           </select>
 
           <button type="button" id="btn-live" class="chrome-btn" aria-pressed="true" data-i18n="liveOn">Live</button>
@@ -77,22 +81,22 @@
 
     <main id="main-content" tabindex="-1">
       <div id="preview-banner" class="notice-banner" hidden>
-        <p id="preview-banner-text" data-i18n="previewNotice">Root WebUI bridge unavailable. Showing read-only preview layout.</p>
+        <p id="preview-banner-text" data-i18n="previewNotice">No root bridge detected. Showing sample read-only values.</p>
       </div>
 
       <div id="update-alert-banner" class="update-alert-banner" hidden>
         <div class="update-alert-copy">
-          <strong class="update-alert-title" id="update-alert-title">New kernel release available</strong>
+          <strong class="update-alert-title" id="update-alert-title">New kernel release on GitHub</strong>
           <p class="update-alert-desc" id="update-alert-desc"></p>
         </div>
-        <button type="button" id="btn-banner-open-updates" class="ios-btn ios-btn-primary update-alert-btn" data-i18n="updBannerBtn">View Changelog</button>
+        <button type="button" id="btn-banner-open-updates" class="ios-btn ios-btn-primary update-alert-btn" data-i18n="updBannerBtn">View changelog</button>
       </div>
 
       <!-- OVERVIEW TAB -->
       <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" class="panel-stack">
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="telemetryTitle">Live Telemetry</h2>
+            <h2 class="section-label" data-i18n="telemetryTitle">System monitor</h2>
             <span class="mono quiet-badge" id="kernel-ver-badge">4.19</span>
           </div>
 
@@ -100,19 +104,19 @@
             <div class="inset-group group-pad">
               <div class="chart-card-head">
                 <div>
-                  <span class="tile-label" data-i18n="cpuLabel">CPU Clusters</span>
+                  <span class="tile-label" data-i18n="cpuLabel">CPU clusters</span>
                   <div class="tile-value mono" id="val-cpu-usage">--%</div>
                 </div>
                 <span class="tile-detail mono" id="val-cpu-freqs">-- / -- / -- MHz</span>
               </div>
               <div class="live-chart-box">
                 <div class="chart-title-row">
-                  <span class="chart-question" data-i18n="cpuChartTitle">CPU load (%) &amp; Prime clock (last 30s)</span>
+                  <span class="chart-question" data-i18n="cpuChartTitle">CPU load (%) &amp; Prime clock (last 60s)</span>
                   <span class="mono chart-badge" id="val-cpu-temp">-- C</span>
                 </div>
                 <svg id="svg-chart-cpu" class="live-svg" viewBox="0 0 320 84" preserveAspectRatio="none" role="img" aria-label="CPU usage live graph"></svg>
                 <div class="chart-scale-row mono">
-                  <span data-i18n="chartAxisStart">-30s</span>
+                  <span data-i18n="chartAxisStart">-60s</span>
                   <span id="meta-chart-cpu">0% - 100%</span>
                   <span data-i18n="chartAxisNow">Now</span>
                 </div>
@@ -129,12 +133,12 @@
               </div>
               <div class="live-chart-box">
                 <div class="chart-title-row">
-                  <span class="chart-question" data-i18n="gpuChartTitle">Adreno 640 clock &amp; busy load (last 30s)</span>
+                  <span class="chart-question" data-i18n="gpuChartTitle">Adreno 640 clock &amp; load (last 60s)</span>
                   <span class="mono chart-badge" id="val-gpu-temp">-- C</span>
                 </div>
                 <svg id="svg-chart-gpu" class="live-svg" viewBox="0 0 320 84" preserveAspectRatio="none" role="img" aria-label="GPU clock live graph"></svg>
                 <div class="chart-scale-row mono">
-                  <span data-i18n="chartAxisStart">-30s</span>
+                  <span data-i18n="chartAxisStart">-60s</span>
                   <span id="meta-chart-gpu">0 - 585 MHz</span>
                   <span data-i18n="chartAxisNow">Now</span>
                 </div>
@@ -144,19 +148,19 @@
             <div class="inset-group group-pad">
               <div class="chart-card-head">
                 <div>
-                  <span class="tile-label" data-i18n="batteryLabel">Charging &amp; Battery</span>
+                  <span class="tile-label" data-i18n="batteryLabel">Battery &amp; charging</span>
                   <div class="tile-value mono" id="val-bat-main">--%</div>
                 </div>
                 <span class="tile-detail mono" id="val-bat-detail">-- C | -- mA | --</span>
               </div>
               <div class="live-chart-box">
                 <div class="chart-title-row">
-                  <span class="chart-question" data-i18n="chgChartTitle">Battery &amp; USB power draw in Watts (last 30s)</span>
+                  <span class="chart-question" data-i18n="chgChartTitle">Battery &amp; USB power in watts (last 60s)</span>
                   <span class="mono chart-badge" id="val-bat-watt">0.0 W</span>
                 </div>
                 <svg id="svg-chart-chg" class="live-svg" viewBox="0 0 320 84" preserveAspectRatio="none" role="img" aria-label="Charging wattage live graph"></svg>
                 <div class="chart-scale-row mono">
-                  <span data-i18n="chartAxisStart">-30s</span>
+                  <span data-i18n="chartAxisStart">-60s</span>
                   <span id="meta-chart-chg">0W - 35W</span>
                   <span data-i18n="chartAxisNow">Now</span>
                 </div>
@@ -174,32 +178,32 @@
               <span class="tile-detail mono" id="val-ram-detail">Avail -- | ZRAM --</span>
             </div>
           </div>
-          <p class="section-foot" data-i18n="telemetryFoot">Live cluster frequencies, Adreno GPU load, MemAvailable/ZRAM with MGLRU, and battery draw updated every second.</p>
+          <p class="section-foot" data-i18n="telemetryFoot">Polled every 2s from cpufreq (policy0/4/7), Adreno KGSL, MemAvailable, ZRAM, MGLRU, and battery fuel gauge.</p>
         </div>
 
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="profileTitle">Tuning Profile</h2>
+            <h2 class="section-label" data-i18n="profileTitle">Tuning profile</h2>
             <span class="mono quiet-badge" id="badge-profile">--</span>
           </div>
           <div class="inset-group group-pad">
-            <p class="group-caption" data-i18n="profileDesc">Sets FAS scaling profile, Novatek touch polling, AdrenoBoost, and GPU idle timer together.</p>
-            <div class="ios-seg-control" role="group" aria-label="Tuning Profile">
+            <p class="group-caption" data-i18n="profileDesc">Sets FAS profile, Novatek touch polling, AdrenoBoost, and GPU idle timeout together.</p>
+            <div class="ios-seg-control" role="group" aria-label="Tuning profile">
               <button type="button" class="seg-choice" data-profile="battery" aria-pressed="false" data-i18n="profBattery">Battery</button>
               <button type="button" class="seg-choice" data-profile="balanced" aria-pressed="false" data-i18n="profBalanced">Balanced</button>
               <button type="button" class="seg-choice" data-profile="performance" aria-pressed="false" data-i18n="profPerformance">Performance</button>
             </div>
             <div class="detail-notes">
-              <p class="micro-note" data-i18n="profDetailBattery">Battery: FAS profile 0, Adreno Idler active, AdrenoBoost off, GPU idle 50ms.</p>
-              <p class="micro-note" data-i18n="profDetailBalanced">Balanced: FAS profile 1, Adreno Idler active, AdrenoBoost off, GPU idle 80ms.</p>
-              <p class="micro-note" data-i18n="profDetailPerf">Performance: FAS profile 2, Gaming Touch active, Adreno Idler off, AdrenoBoost 2, GPU idle 120ms.</p>
+              <p class="micro-note" data-i18n="profDetailBattery">Battery: FAS 0, Adreno Idler on, AdrenoBoost off, GPU idle 50ms.</p>
+              <p class="micro-note" data-i18n="profDetailBalanced">Balanced: FAS 1, Adreno Idler on, AdrenoBoost off, GPU idle 80ms.</p>
+              <p class="micro-note" data-i18n="profDetailPerf">Performance: FAS 2, Gaming Touch on, Adreno Idler off, AdrenoBoost 2, GPU idle 120ms, KGSL skip zeroing.</p>
             </div>
 
             <div class="clock-block-divider" aria-hidden="true"></div>
 
             <div class="chart-title-row">
-              <span class="row-title" data-i18n="clkSectionTitle">CPU &amp; GPU Clock Limits (MHz)</span>
-              <span class="status-pill mono" id="badge-clk-mode" data-tone="neutral">Auto</span>
+              <span class="row-title" data-i18n="clkSectionTitle">CPU &amp; GPU clock limits (MHz)</span>
+              <span class="status-pill mono" id="badge-clk-mode" data-tone="neutral">Default</span>
             </div>
 
             <div class="clock-grid">
@@ -210,11 +214,11 @@
                 </div>
                 <div class="clock-pair">
                   <div class="bench-field">
-                    <label for="sel-clk-cpu0-min" class="bench-field-label" data-i18n="clkMinLabel">Min</label>
+                    <label for="sel-clk-cpu0-min" class="bench-field-label" data-i18n="clkMinLabel">Min MHz</label>
                     <select id="sel-clk-cpu0-min" class="chrome-select bench-select"></select>
                   </div>
                   <div class="bench-field">
-                    <label for="sel-clk-cpu0-max" class="bench-field-label" data-i18n="clkMaxLabel">Max</label>
+                    <label for="sel-clk-cpu0-max" class="bench-field-label" data-i18n="clkMaxLabel">Max MHz</label>
                     <select id="sel-clk-cpu0-max" class="chrome-select bench-select"></select>
                   </div>
                 </div>
@@ -227,11 +231,11 @@
                 </div>
                 <div class="clock-pair">
                   <div class="bench-field">
-                    <label for="sel-clk-cpu4-min" class="bench-field-label" data-i18n="clkMinLabel">Min</label>
+                    <label for="sel-clk-cpu4-min" class="bench-field-label" data-i18n="clkMinLabel">Min MHz</label>
                     <select id="sel-clk-cpu4-min" class="chrome-select bench-select"></select>
                   </div>
                   <div class="bench-field">
-                    <label for="sel-clk-cpu4-max" class="bench-field-label" data-i18n="clkMaxLabel">Max</label>
+                    <label for="sel-clk-cpu4-max" class="bench-field-label" data-i18n="clkMaxLabel">Max MHz</label>
                     <select id="sel-clk-cpu4-max" class="chrome-select bench-select"></select>
                   </div>
                 </div>
@@ -244,11 +248,11 @@
                 </div>
                 <div class="clock-pair">
                   <div class="bench-field">
-                    <label for="sel-clk-cpu7-min" class="bench-field-label" data-i18n="clkMinLabel">Min</label>
+                    <label for="sel-clk-cpu7-min" class="bench-field-label" data-i18n="clkMinLabel">Min MHz</label>
                     <select id="sel-clk-cpu7-min" class="chrome-select bench-select"></select>
                   </div>
                   <div class="bench-field">
-                    <label for="sel-clk-cpu7-max" class="bench-field-label" data-i18n="clkMaxLabel">Max</label>
+                    <label for="sel-clk-cpu7-max" class="bench-field-label" data-i18n="clkMaxLabel">Max MHz</label>
                     <select id="sel-clk-cpu7-max" class="chrome-select bench-select"></select>
                   </div>
                 </div>
@@ -261,11 +265,11 @@
                 </div>
                 <div class="clock-pair">
                   <div class="bench-field">
-                    <label for="sel-clk-gpu-min" class="bench-field-label" data-i18n="clkMinLabel">Min</label>
+                    <label for="sel-clk-gpu-min" class="bench-field-label" data-i18n="clkMinLabel">Min MHz</label>
                     <select id="sel-clk-gpu-min" class="chrome-select bench-select"></select>
                   </div>
                   <div class="bench-field">
-                    <label for="sel-clk-gpu-max" class="bench-field-label" data-i18n="clkMaxLabel">Max</label>
+                    <label for="sel-clk-gpu-max" class="bench-field-label" data-i18n="clkMaxLabel">Max MHz</label>
                     <select id="sel-clk-gpu-max" class="chrome-select bench-select"></select>
                   </div>
                 </div>
@@ -273,20 +277,20 @@
             </div>
 
             <div class="action-row">
-              <button type="button" id="btn-clk-apply" class="ios-btn ios-btn-primary" data-i18n="clkApplyBtn">Apply Clocks</button>
-              <button type="button" id="btn-clk-reset" class="ios-btn ios-btn-secondary" data-i18n="clkResetBtn">Reset Default</button>
+              <button type="button" id="btn-clk-apply" class="ios-btn ios-btn-primary" data-i18n="clkApplyBtn">Apply clocks</button>
+              <button type="button" id="btn-clk-reset" class="ios-btn ios-btn-secondary" data-i18n="clkResetBtn">Reset default</button>
             </div>
-            <p class="micro-note" data-i18n="clkSectionNote">Defaults to Performance on boot with full frequency range; adjust min/max per cluster anytime.</p>
+            <p class="micro-note" data-i18n="clkSectionNote">Starts on Performance with full clock range. Adjust min or max MHz per cluster anytime.</p>
           </div>
         </div>
 
         <div class="section-wrap">
-          <h2 class="section-label" data-i18n="quickTuningTitle">Scheduler &amp; Input</h2>
+          <h2 class="section-label" data-i18n="quickTuningTitle">Scheduler &amp; touch</h2>
           <div class="inset-group">
             <div class="inset-row">
               <div class="row-copy">
                 <span class="row-title" id="lbl-fas" data-i18n="fasTitle">Frame Aware Scaling (FAS)</span>
-                <span class="row-sub" id="desc-fas" data-i18n="fasDesc">Adaptive frame pacing governor override</span>
+                <span class="row-sub" id="desc-fas" data-i18n="fasDesc">Scales CPU clocks from frame pacing via /sys/kernel/e404/fas.</span>
               </div>
               <button type="button" role="switch" id="sw-fas" aria-checked="false" aria-labelledby="lbl-fas" aria-describedby="desc-fas" class="ios-switch">
                 <span class="switch-knob"></span>
@@ -299,7 +303,7 @@
             <div class="inset-row">
               <div class="row-copy">
                 <span class="row-title" id="lbl-game" data-i18n="gameTouchTitle">Novatek Gaming Touch</span>
-                <span class="row-sub" id="desc-game" data-i18n="gameTouchDesc">High polling response for touch input</span>
+                <span class="row-sub" id="desc-game" data-i18n="gameTouchDesc">Locks active touch polling in /sys/kernel/e404/lyb for lower touch latency.</span>
               </div>
               <button type="button" role="switch" id="sw-game" aria-checked="false" aria-labelledby="lbl-game" aria-describedby="desc-game" class="ios-switch">
                 <span class="switch-knob"></span>
@@ -309,16 +313,54 @@
           </div>
         </div>
 
+        <div class="section-wrap" id="overview-mem-section">
+          <div class="section-header-row">
+            <h2 class="section-label" data-i18n="memTuneTitle">Memory &amp; ZRAM</h2>
+            <span class="mono quiet-badge" id="val-mem-badge">lz4 | swap 100</span>
+          </div>
+          <div class="inset-group group-pad">
+            <p class="group-caption" data-i18n="memTuneDesc">ZRAM compressor, VM swappiness, page-cluster, and MGLRU min_ttl_ms.</p>
+            <div class="pill-wrap" id="zram-algo-group" role="group" aria-label="ZRAM compressor">
+              <button type="button" class="pill-btn zram-btn" data-zram="lz4" aria-pressed="true">lz4</button>
+              <button type="button" class="pill-btn zram-btn" data-zram="zstd" aria-pressed="false">zstd 1.5.7</button>
+              <button type="button" class="pill-btn zram-btn" data-zram="lzo-rle" aria-pressed="false">lzo-rle</button>
+            </div>
+
+            <div class="rgb-stack">
+              <div class="rgb-row">
+                <label for="rng-swappiness" class="rgb-label" data-i18n="memSwapLabel">Swap</label>
+                <input type="range" id="rng-swappiness" min="0" max="200" step="5" value="100">
+                <span class="mono rgb-num" id="num-swappiness">100</span>
+              </div>
+              <div class="rgb-row">
+                <label for="rng-mglru-ttl" class="rgb-label" data-i18n="memTtlLabel">TTL</label>
+                <input type="range" id="rng-mglru-ttl" min="0" max="5000" step="100" value="0">
+                <span class="mono rgb-num" id="num-mglru-ttl">0ms</span>
+              </div>
+            </div>
+
+            <div class="pill-wrap" id="page-cluster-group" role="group" aria-label="VM page cluster">
+              <button type="button" class="pill-btn pc-btn" data-pc="0" aria-pressed="true">pc 0</button>
+              <button type="button" class="pill-btn pc-btn" data-pc="1" aria-pressed="false">pc 1</button>
+              <button type="button" class="pill-btn pc-btn" data-pc="2" aria-pressed="false">pc 2</button>
+              <button type="button" class="pill-btn pc-btn" data-pc="3" aria-pressed="false">pc 3</button>
+            </div>
+
+            <button type="button" id="btn-mem-apply" class="ios-btn ios-btn-primary" data-i18n="memApplyBtn">Apply VM settings</button>
+            <p class="micro-note" data-i18n="memTuneNote">Live ZRAM swap runs only when 256 MB or less is used with 1 GB RAM free. Otherwise it saves for next boot. page-cluster 0 avoids extra reads on single pages.</p>
+          </div>
+        </div>
+
         <div class="section-wrap" id="overview-updates-section">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="updOverviewTitle">Kernel Updates &amp; GitHub</h2>
+            <h2 class="section-label" data-i18n="updOverviewTitle">Kernel updates</h2>
             <span class="status-pill mono" id="badge-ov-update" data-tone="neutral">...</span>
           </div>
           <div class="inset-group group-pad">
             <p class="row-title mono" id="val-ov-update-main">Installed: E404 R7 | GitHub: Checking...</p>
-            <p class="micro-note" id="val-ov-update-sub" data-i18n="updOverviewLoading">Checking latest kernel release and changelogs from GitHub...</p>
+            <p class="micro-note" id="val-ov-update-sub" data-i18n="updOverviewLoading">Checking GitHub for the latest release...</p>
             <div class="action-row">
-              <button type="button" id="btn-ov-open-updates" class="ios-btn ios-btn-secondary" data-i18n="updOpenSectionBtn">Open Updates &amp; Changelogs</button>
+              <button type="button" id="btn-ov-open-updates" class="ios-btn ios-btn-secondary" data-i18n="updOpenSectionBtn">Open updates</button>
             </div>
           </div>
         </div>
@@ -328,64 +370,64 @@
       <section id="panel-network" role="tabpanel" aria-labelledby="tab-network" class="panel-stack" hidden>
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="netStatusTitle">Active Link &amp; AQM</h2>
+            <h2 class="section-label" data-i18n="netStatusTitle">Active link &amp; AQM</h2>
             <span class="status-pill mono" id="badge-cake" data-tone="ok">--</span>
           </div>
           <div class="inset-group group-pad">
-            <p class="group-caption" data-i18n="netStatusDesc">Direct kernel sysctl and live interface qdisc verification.</p>
+            <p class="group-caption" data-i18n="netStatusDesc">Live sysctl values and the qdisc attached to the active interface.</p>
             <dl class="spec-grid">
               <div class="spec-cell">
                 <dt data-i18n="netIface">Interface</dt>
                 <dd class="mono" id="val-net-iface">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="netIp">IPv4 Address</dt>
+                <dt data-i18n="netIp">IPv4 address</dt>
                 <dd class="mono" id="val-net-ip">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="netTcp">TCP Congestion</dt>
+                <dt data-i18n="netTcp">TCP congestion</dt>
                 <dd class="mono" id="val-net-tcp">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="netQdisc">Default Qdisc</dt>
+                <dt data-i18n="netQdisc">Default qdisc</dt>
                 <dd class="mono" id="val-net-qdisc">--</dd>
               </div>
             </dl>
             <div class="code-well mono" id="val-net-raw">tc/ip status pending...</div>
-            <p class="micro-note" data-i18n="netStatusFoot">Verifies active kernel symbols in /proc/kallsyms directly without relying on VTS-masked /proc/config.gz.</p>
+            <p class="micro-note" data-i18n="netStatusFoot">Checks cake_qdisc_ops in /proc/kallsyms because /proc/config.gz is masked for VTS.</p>
           </div>
         </div>
 
         <div class="section-wrap">
-          <h2 class="section-label" data-i18n="tcpControlTitle">TCP Congestion Control</h2>
+          <h2 class="section-label" data-i18n="tcpControlTitle">TCP congestion control</h2>
           <div class="inset-group group-pad">
-            <p class="group-caption" data-i18n="tcpControlDesc">Applies immediately to /proc/sys/net/ipv4/tcp_congestion_control.</p>
-            <div class="pill-wrap tcp-grid" id="tcp-algo-group" role="group" aria-label="TCP Congestion Algorithm"></div>
+            <p class="group-caption" data-i18n="tcpControlDesc">Writes /proc/sys/net/ipv4/tcp_congestion_control for new connections.</p>
+            <div class="pill-wrap tcp-grid" id="tcp-algo-group" role="group" aria-label="TCP congestion algorithm"></div>
             <div class="detail-notes">
-              <p class="micro-note" data-i18n="tcpDetailBbrv3">BBRv3 (default): bandwidth and RTT pacing with 1% margin, ECN signals, and loss-aware bounds for stable ping.</p>
-              <p class="micro-note" data-i18n="tcpDetailBbrplus">BBRPlus: BBRv1 mod with drain-to-target cycling and long-term policer sampling.</p>
-              <p class="micro-note" data-i18n="tcpDetailWestwood">Westwood+: estimates path bandwidth after packet drop instead of halving cwnd, suited for noisy wireless links.</p>
-              <p class="micro-note" data-i18n="tcpDetailReno">Reno: classic baseline algorithm that halves congestion window on every loss event.</p>
+              <p class="micro-note" data-i18n="tcpDetailBbrv3">BBRv3 (default): paces bandwidth and RTT with a 1% margin, ECN, and loss bounds for steadier ping.</p>
+              <p class="micro-note" data-i18n="tcpDetailBbrplus">BBRPlus: BBRv1 mod with drain-to-target and policer sampling. Looser loss bounds than BBRv3.</p>
+              <p class="micro-note" data-i18n="tcpDetailWestwood">Westwood+: estimates wireless bandwidth on loss instead of halving cwnd.</p>
+              <p class="micro-note" data-i18n="tcpDetailReno">Reno: baseline TCP that halves cwnd on every packet loss.</p>
             </div>
           </div>
         </div>
 
         <div class="section-wrap">
-          <h2 class="section-label" data-i18n="qdiscControlTitle">Queue Discipline (Bufferbloat AQM)</h2>
+          <h2 class="section-label" data-i18n="qdiscControlTitle">Queue discipline (AQM)</h2>
           <div class="inset-group group-pad">
-            <p class="group-caption" data-i18n="qdiscControlDesc">Updates kernel default_qdisc and live interface queues.</p>
-            <div class="ios-seg-control" role="group" aria-label="Queue Discipline">
+            <p class="group-caption" data-i18n="qdiscControlDesc">Writes /proc/sys/net/core/default_qdisc and reloads queues when tc is available.</p>
+            <div class="ios-seg-control" role="group" aria-label="Queue discipline">
               <button type="button" class="seg-choice qdisc-btn" data-qdisc="fq_codel" aria-pressed="false">FQ-CoDel</button>
               <button type="button" class="seg-choice qdisc-btn" data-qdisc="cake" aria-pressed="false">CAKE</button>
               <button type="button" class="seg-choice qdisc-btn" data-qdisc="fq" aria-pressed="false">FQ</button>
             </div>
             <div class="detail-notes">
-              <p class="micro-note" data-i18n="qdiscDetailFqCodel">FQ-CoDel (default): 1024 flow queues with CoDel 5ms AQM, low CPU cost, and Wi-Fi WMM mq multi-queue support.</p>
-              <p class="micro-note" data-i18n="qdiscDetailCake">CAKE: COBALT AQM, Diffserv3 priority tins, and per-host isolation for hotspot or congested links (uses more CPU).</p>
-              <p class="micro-note" data-i18n="qdiscDetailFq">FQ: per-socket TCP pacing queue without CoDel AQM, better for server pacing than fluctuating Wi-Fi.</p>
+              <p class="micro-note" data-i18n="qdiscDetailFqCodel">FQ-CoDel (default): 1024 flow queues with 5ms CoDel AQM, low CPU cost, keeps Wi-Fi WMM mq intact.</p>
+              <p class="micro-note" data-i18n="qdiscDetailCake">CAKE: COBALT AQM, Diffserv3 tins, and per-host fairness for hotspot or crowded Wi-Fi. Uses more CPU.</p>
+              <p class="micro-note" data-i18n="qdiscDetailFq">FQ: per-socket TCP pacing without CoDel AQM. Better suited to servers than phone Wi-Fi.</p>
             </div>
-            <button type="button" id="btn-net-reset" class="ios-btn ios-btn-secondary" data-i18n="netResetBtn">Refresh Wi-Fi / Attach Qdisc</button>
-            <p class="micro-note" data-i18n="netResetHint">Briefly cycles Wi-Fi (svc wifi or ip link) so the kernel re-attaches the selected default_qdisc to wlan0.</p>
+            <button type="button" id="btn-net-reset" class="ios-btn ios-btn-secondary" data-i18n="netResetBtn">Cycle Wi-Fi &amp; apply qdisc</button>
+            <p class="micro-note" data-i18n="netResetHint">Toggles Wi-Fi briefly via svc wifi or ip link so the kernel attaches default_qdisc without Airplane Mode.</p>
           </div>
         </div>
       </section>
@@ -394,7 +436,7 @@
       <section id="panel-power" role="tabpanel" aria-labelledby="tab-power" class="panel-stack" hidden>
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="chargingTitle">Charging &amp; Thermal Draw</h2>
+            <h2 class="section-label" data-i18n="chargingTitle">Charging &amp; current</h2>
             <span class="status-pill mono" id="badge-qc" data-tone="neutral">--</span>
           </div>
           <div class="inset-group">
@@ -404,8 +446,8 @@
             <div class="row-divider" aria-hidden="true"></div>
             <div class="inset-row">
               <div class="row-copy">
-                <span class="row-title" id="lbl-fc" data-i18n="fastChargeTitle">Force 7A / 33W+ Turbo Charge</span>
-                <span class="row-sub" id="desc-fc" data-i18n="fastChargeDesc">Overrides USB/PD current limits in fast_charge</span>
+                <span class="row-title" id="lbl-fc" data-i18n="fastChargeTitle">Force 7A / 33W+ turbo charge</span>
+                <span class="row-sub" id="desc-fc" data-i18n="fastChargeDesc">Writes 1 to /sys/kernel/fast_charge/force_fast_charge to lift USB/PD current limits.</span>
               </div>
               <button type="button" role="switch" id="sw-fc" aria-checked="false" aria-labelledby="lbl-fc" aria-describedby="desc-fc" class="ios-switch">
                 <span class="switch-knob"></span>
@@ -417,10 +459,10 @@
 
             <div class="inset-row-block">
               <div class="control-head-inline">
-                <label for="rng-chgstop" class="row-title" data-i18n="chgStopTitle">Charge Stop Limit</label>
+                <label for="rng-chgstop" class="row-title" data-i18n="chgStopTitle">Charge stop limit</label>
                 <span class="status-pill mono" id="val-chgstop-badge" data-tone="neutral">Off</span>
               </div>
-              <p class="row-sub" data-i18n="chgStopDesc">Suspends charging when battery reaches target percentage (50% - 100%).</p>
+              <p class="row-sub" data-i18n="chgStopDesc">Runs e404 __chgloop to set input_suspend at the target percent and resume 3% below.</p>
 
               <div class="stepper-slider">
                 <button type="button" id="btn-chgstop-dec" class="ios-btn ios-btn-step" aria-label="Decrease limit by 5%">-5</button>
@@ -430,8 +472,8 @@
               </div>
 
               <div class="action-row">
-                <button type="button" id="btn-chgstop-apply" class="ios-btn ios-btn-primary" data-i18n="applyLimit">Apply Limit</button>
-                <button type="button" id="btn-chgstop-off" class="ios-btn ios-btn-secondary" data-i18n="disableLimit">Disable</button>
+                <button type="button" id="btn-chgstop-apply" class="ios-btn ios-btn-primary" data-i18n="applyLimit">Apply limit</button>
+                <button type="button" id="btn-chgstop-off" class="ios-btn ios-btn-secondary" data-i18n="disableLimit">Turn off</button>
               </div>
             </div>
           </div>
@@ -445,8 +487,8 @@
           <div class="inset-group">
             <div class="inset-row">
               <div class="row-copy">
-                <span class="row-title" id="lbl-wb" data-i18n="wbToggleTitle">WriteBooster Cache</span>
-                <span class="row-sub" id="desc-wb" data-i18n="wbToggleDesc">Controls SLC write cache acceleration on UFS storage</span>
+                <span class="row-title" id="lbl-wb" data-i18n="wbToggleTitle">WriteBooster cache</span>
+                <span class="row-sub" id="desc-wb" data-i18n="wbToggleDesc">Toggles SLC write buffer (wb_on). Avail shows free buffer (x10%) and Life shows NAND wear.</span>
               </div>
               <button type="button" role="switch" id="sw-wb" aria-checked="false" aria-labelledby="lbl-wb" aria-describedby="desc-wb" class="ios-switch">
                 <span class="switch-knob"></span>
@@ -458,14 +500,14 @@
 
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="bootTitle">Apply on Boot</h2>
+            <h2 class="section-label" data-i18n="bootTitle">Apply on boot</h2>
             <span class="status-pill mono" id="badge-boot-state" data-tone="neutral">--</span>
           </div>
           <div class="inset-group">
             <div class="inset-row">
               <div class="row-copy">
-                <span class="row-title" id="lbl-autosave" data-i18n="autoSaveTitle">Auto-save Changes for Boot</span>
-                <span class="row-sub" id="desc-autosave" data-i18n="autoSaveDesc">Updates boot profile automatically when you change controls</span>
+                <span class="row-title" id="lbl-autosave" data-i18n="autoSaveTitle">Auto-save for boot</span>
+                <span class="row-sub" id="desc-autosave" data-i18n="autoSaveDesc">Updates e404_boot.conf automatically whenever you change a control here.</span>
               </div>
               <button type="button" role="switch" id="sw-autosave" aria-checked="true" aria-labelledby="lbl-autosave" aria-describedby="desc-autosave" class="ios-switch">
                 <span class="switch-knob"></span>
@@ -474,10 +516,10 @@
             </div>
             <div class="row-divider" aria-hidden="true"></div>
             <div class="inset-row-block">
-              <p class="row-sub" data-i18n="bootDesc">Saves active settings to /data/adb/e404_boot.conf for service.sh.</p>
+              <p class="row-sub" data-i18n="bootDesc">Saves settings to /data/adb/e404_boot.conf for service.sh to reapply after boot completes.</p>
               <div class="action-row">
-                <button type="button" id="btn-boot-save" class="ios-btn ios-btn-primary" data-i18n="saveBootBtn">Save Current State</button>
-                <button type="button" id="btn-boot-clear" class="ios-btn ios-btn-danger" data-i18n="clearBootBtn">Reset Boot Config</button>
+                <button type="button" id="btn-boot-save" class="ios-btn ios-btn-primary" data-i18n="saveBootBtn">Save settings</button>
+                <button type="button" id="btn-boot-clear" class="ios-btn ios-btn-danger" data-i18n="clearBootBtn">Clear boot config</button>
               </div>
             </div>
           </div>
@@ -487,14 +529,25 @@
       <!-- DISPLAY & DIAGNOSTICS TAB -->
       <section id="panel-display" role="tabpanel" aria-labelledby="tab-display" class="panel-stack" hidden>
         <div class="section-wrap">
-          <h2 class="section-label" data-i18n="displayTitle">Display Hardware</h2>
+          <h2 class="section-label" data-i18n="displayTitle">Panel &amp; color</h2>
           <div class="inset-group">
             <div class="inset-row">
               <div class="row-copy">
-                <span class="row-title" id="lbl-hbm" data-i18n="hbmTitle">High Brightness Mode (HBM)</span>
-                <span class="row-sub" id="desc-hbm" data-i18n="hbmDesc">Peak sunlight panel brightness override</span>
+                <span class="row-title" id="lbl-hbm" data-i18n="hbmTitle">High brightness mode (HBM)</span>
+                <span class="row-sub" id="desc-hbm" data-i18n="hbmDesc">Raises max panel brightness via display sysfs for outdoor use.</span>
               </div>
               <button type="button" role="switch" id="sw-hbm" aria-checked="false" aria-labelledby="lbl-hbm" aria-describedby="desc-hbm" class="ios-switch">
+                <span class="switch-knob"></span>
+                <span class="sr-only switch-state-sr">OFF</span>
+              </button>
+            </div>
+            <div class="row-divider" aria-hidden="true"></div>
+            <div class="inset-row">
+              <div class="row-copy">
+                <span class="row-title" id="lbl-dt2w" data-i18n="dt2wTitle">Double tap to wake (DT2W)</span>
+                <span class="row-sub" id="desc-dt2w" data-i18n="dt2wDesc">Writes /sys/touchpanel/double_tap on the Novatek panel.</span>
+              </div>
+              <button type="button" role="switch" id="sw-dt2w" aria-checked="false" aria-labelledby="lbl-dt2w" aria-describedby="desc-dt2w" class="ios-switch">
                 <span class="switch-knob"></span>
                 <span class="sr-only switch-state-sr">OFF</span>
               </button>
@@ -504,12 +557,12 @@
 
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="kcalTitle">KCAL Color Calibration</h2>
+            <h2 class="section-label" data-i18n="kcalTitle">KCAL color calibration</h2>
             <span class="mono quiet-badge" id="val-kcal-badge">256/256/256</span>
           </div>
           <div class="inset-group group-pad">
-            <p class="group-caption" data-i18n="kcalDesc">Presets and custom RGB gains (35 - 256).</p>
-            <div class="pill-wrap" role="group" aria-label="KCAL Presets">
+            <p class="group-caption" data-i18n="kcalDesc">Tunes msm_kcal_compat RGB gains (35 to 256) and presets.</p>
+            <div class="pill-wrap" role="group" aria-label="KCAL presets">
               <button type="button" class="pill-btn kcal-preset" data-preset="default" data-i18n="kcalDefault">Default</button>
               <button type="button" class="pill-btn kcal-preset" data-preset="amoled" data-i18n="kcalAmoled">AMOLED</button>
               <button type="button" class="pill-btn kcal-preset" data-preset="natural" data-i18n="kcalNatural">Natural</button>
@@ -520,44 +573,68 @@
             <div class="rgb-stack">
               <div class="rgb-row">
                 <label for="rng-kcal-r" class="rgb-label" data-i18n="kcalRed">Red</label>
-                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="r" data-delta="-4" aria-label="Decrease Red">-4</button>
+                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="r" data-delta="-4" aria-label="Decrease red">-4</button>
                 <input type="range" id="rng-kcal-r" min="35" max="256" value="256">
-                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="r" data-delta="4" aria-label="Increase Red">+4</button>
+                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="r" data-delta="4" aria-label="Increase red">+4</button>
                 <span class="mono rgb-num" id="num-kcal-r">256</span>
               </div>
 
               <div class="rgb-row">
                 <label for="rng-kcal-g" class="rgb-label" data-i18n="kcalGreen">Green</label>
-                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="g" data-delta="-4" aria-label="Decrease Green">-4</button>
+                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="g" data-delta="-4" aria-label="Decrease green">-4</button>
                 <input type="range" id="rng-kcal-g" min="35" max="256" value="256">
-                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="g" data-delta="4" aria-label="Increase Green">+4</button>
+                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="g" data-delta="4" aria-label="Increase green">+4</button>
                 <span class="mono rgb-num" id="num-kcal-g">256</span>
               </div>
 
               <div class="rgb-row">
                 <label for="rng-kcal-b" class="rgb-label" data-i18n="kcalBlue">Blue</label>
-                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="b" data-delta="-4" aria-label="Decrease Blue">-4</button>
+                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="b" data-delta="-4" aria-label="Decrease blue">-4</button>
                 <input type="range" id="rng-kcal-b" min="35" max="256" value="256">
-                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="b" data-delta="4" aria-label="Increase Blue">+4</button>
+                <button type="button" class="ios-btn ios-btn-step rgb-step" data-ch="b" data-delta="4" aria-label="Increase blue">+4</button>
                 <span class="mono rgb-num" id="num-kcal-b">256</span>
               </div>
             </div>
 
-            <button type="button" id="btn-kcal-apply" class="ios-btn ios-btn-primary" data-i18n="applyRgbBtn">Apply Custom RGB</button>
+            <button type="button" id="btn-kcal-apply" class="ios-btn ios-btn-primary" data-i18n="applyRgbBtn">Apply RGB</button>
+            <div class="row-divider" aria-hidden="true"></div>
+            <div class="rgb-stack">
+              <div class="rgb-row">
+                <label for="rng-kcal-hue" class="rgb-label" data-i18n="kcalHue">Hue</label>
+                <input type="range" id="rng-kcal-hue" min="0" max="1536" value="0">
+                <span class="mono rgb-num" id="num-kcal-hue">0</span>
+              </div>
+              <div class="rgb-row">
+                <label for="rng-kcal-sat" class="rgb-label" data-i18n="kcalSat">Sat</label>
+                <input type="range" id="rng-kcal-sat" min="128" max="383" value="255">
+                <span class="mono rgb-num" id="num-kcal-sat">255</span>
+              </div>
+              <div class="rgb-row">
+                <label for="rng-kcal-val" class="rgb-label" data-i18n="kcalVal">Val</label>
+                <input type="range" id="rng-kcal-val" min="128" max="383" value="255">
+                <span class="mono rgb-num" id="num-kcal-val">255</span>
+              </div>
+              <div class="rgb-row">
+                <label for="rng-kcal-cont" class="rgb-label" data-i18n="kcalCont">Cont</label>
+                <input type="range" id="rng-kcal-cont" min="128" max="383" value="255">
+                <span class="mono rgb-num" id="num-kcal-cont">255</span>
+              </div>
+            </div>
+            <button type="button" id="btn-kcal-hsic-apply" class="ios-btn ios-btn-secondary" data-i18n="applyHsicBtn">Apply HSIC</button>
             <div class="detail-notes">
-              <p class="micro-note" data-i18n="kcalPresetNote">Presets adjust saturation and RGB channels: Default (neutral 256), AMOLED (higher saturation/contrast), Natural (warm), Cool (crisp), Night (reduced blue).</p>
+              <p class="micro-note" data-i18n="kcalPresetNote">Default (256 neutral), AMOLED (Sat 285, Cont 262), Natural (256/246/234), Cool (244/250/256), Night (256/216/168).</p>
             </div>
           </div>
         </div>
 
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="diagTitle">Kernel Diagnostics</h2>
-            <button type="button" id="btn-run-check" class="chrome-btn" data-i18n="runCheckBtn">Run Check</button>
+            <h2 class="section-label" data-i18n="diagTitle">Kernel check</h2>
+            <button type="button" id="btn-run-check" class="chrome-btn" data-i18n="runCheckBtn">Run check</button>
           </div>
           <div class="inset-group group-pad">
-            <pre class="code-well mono" id="diag-output" data-i18n="diagPlaceholder">Press Run Check to inspect MGLRU, ZRAM, I/O, Network, and Stealth.</pre>
-            <p class="micro-note" data-i18n="diagFoot">Runs e404 check as root to report SELinux, BPF status, MGLRU, THP, PSI, ZRAM, UFS WB, network stack, and charging flags.</p>
+            <pre class="code-well mono" id="diag-output" data-i18n="diagPlaceholder">Tap Run check to read SELinux, BPF, MGLRU, ZRAM, I/O, network, and charging state.</pre>
+            <p class="micro-note" data-i18n="diagFoot">Runs e404 check as root to read live state instead of VTS-masked /proc/config.gz.</p>
           </div>
         </div>
       </section>
@@ -566,18 +643,18 @@
       <section id="panel-benchmark" role="tabpanel" aria-labelledby="tab-benchmark" class="panel-stack" hidden>
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="cpuBenchTitle">CPU Throttling Test</h2>
+            <h2 class="section-label" data-i18n="cpuBenchTitle">CPU throttling test</h2>
             <span class="status-pill mono" id="badge-cpu-bench" data-tone="neutral">Idle</span>
           </div>
           <div class="inset-group group-pad">
-            <p class="group-caption" data-i18n="cpuBenchDesc">Spawns multi-threaded compute workers while logging live 1s throughput drops, Kryo 485 clocks, and thermal state.</p>
+            <p class="group-caption" data-i18n="cpuBenchDesc">Runs worker threads and logs throughput drop, Kryo 485 clocks, and SoC temp each second.</p>
 
             <div class="bench-controls">
               <div class="bench-field">
                 <label for="sel-cpu-threads" class="bench-field-label" data-i18n="benchThreads">Threads</label>
                 <select id="sel-cpu-threads" class="chrome-select bench-select">
-                  <option value="4" data-i18n="benchThreads4">4 Threads</option>
-                  <option value="8" selected data-i18n="benchThreads8">8 Threads</option>
+                  <option value="4" data-i18n="benchThreads4">4 threads</option>
+                  <option value="8" selected data-i18n="benchThreads8">8 threads</option>
                 </select>
               </div>
               <div class="bench-field">
@@ -592,58 +669,58 @@
             </div>
 
             <div class="action-row">
-              <button type="button" id="btn-cpu-bench-toggle" class="ios-btn ios-btn-primary" data-i18n="startCpuBench">Start CPU Test</button>
+              <button type="button" id="btn-cpu-bench-toggle" class="ios-btn ios-btn-primary" data-i18n="startCpuBench">Start CPU test</button>
               <button type="button" id="btn-cpu-bench-reset" class="ios-btn ios-btn-secondary" data-i18n="benchReset">Reset</button>
             </div>
 
             <div class="live-chart-box">
               <div class="chart-title-row">
-                <span class="chart-question" data-i18n="cpuBenchChartTitle">Does CPU throughput stay steady or throttle over time?</span>
+                <span class="chart-question" data-i18n="cpuBenchChartTitle">CPU throughput over time</span>
                 <span class="mono chart-badge" id="val-cpu-bench-pct">--%</span>
               </div>
               <svg id="svg-bench-cpu" class="bench-svg" viewBox="0 0 320 116" preserveAspectRatio="none" role="img" aria-label="CPU throttling performance graph"></svg>
               <div class="chart-scale-row mono">
                 <span id="meta-bench-cpu-start">0s</span>
-                <span data-i18n="benchScaleLegend">Green >= 85% | Amber 70-84% | Red < 70%</span>
+                <span data-i18n="benchScaleLegend">Green >= 85% | Amber 70-84% | Red &lt; 70%</span>
                 <span id="meta-bench-cpu-end">0s</span>
               </div>
             </div>
 
             <dl class="spec-grid">
               <div class="spec-cell">
-                <dt data-i18n="benchMaxLabel">Peak Speed</dt>
+                <dt data-i18n="benchMaxLabel">Peak</dt>
                 <dd class="mono" id="val-cpu-bench-max">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="benchAvgLabel">Average Speed</dt>
+                <dt data-i18n="benchAvgLabel">Average</dt>
                 <dd class="mono" id="val-cpu-bench-avg">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="benchMinLabel">Minimum Speed</dt>
+                <dt data-i18n="benchMinLabel">Minimum</dt>
                 <dd class="mono" id="val-cpu-bench-min">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="benchThrottleLabel">Sustained / Thermal</dt>
+                <dt data-i18n="benchThrottleLabel">Drop / Clock / Temp</dt>
                 <dd class="mono" id="val-cpu-bench-stat">--</dd>
               </div>
             </dl>
 
-            <pre class="code-well mono" id="cpu-bench-text" data-i18n="cpuBenchIdleText">Ready. Select thread count and duration, then press Start CPU Test.</pre>
-            <p class="micro-note" data-i18n="cpuBenchFoot">Measures sustained integer/float work per second alongside /sys/devices/system/cpu policy7 frequency and thermal zones.</p>
+            <pre class="code-well mono" id="cpu-bench-text" data-i18n="cpuBenchIdleText">Pick threads and duration, then start the test.</pre>
+            <p class="micro-note" data-i18n="cpuBenchFoot">Tracks work per second with cpufreq policy7 clocks and thermal zones.</p>
           </div>
         </div>
 
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="gpuBenchTitle">GPU Throttling Test</h2>
+            <h2 class="section-label" data-i18n="gpuBenchTitle">GPU throttling test</h2>
             <span class="status-pill mono" id="badge-gpu-bench" data-tone="neutral">Idle</span>
           </div>
           <div class="inset-group group-pad">
-            <p class="group-caption" data-i18n="gpuBenchDesc">Drives Adreno 640 with an offscreen WebGL fragment shader loop while tracking shader score, GPU MHz, and temperature.</p>
+            <p class="group-caption" data-i18n="gpuBenchDesc">Loads Adreno 640 with a fragment shader loop and logs MPix/s, GPU MHz, and temp.</p>
 
             <div class="bench-controls">
               <div class="bench-field">
-                <label for="sel-gpu-load" class="bench-field-label" data-i18n="benchIntensity">Shader Load</label>
+                <label for="sel-gpu-load" class="bench-field-label" data-i18n="benchIntensity">Shader load</label>
                 <select id="sel-gpu-load" class="chrome-select bench-select">
                   <option value="standard" selected data-i18n="gpuLoadStd">Standard</option>
                   <option value="heavy" data-i18n="gpuLoadHeavy">Heavy</option>
@@ -661,7 +738,7 @@
             </div>
 
             <div class="action-row">
-              <button type="button" id="btn-gpu-bench-toggle" class="ios-btn ios-btn-primary" data-i18n="startGpuBench">Start GPU Test</button>
+              <button type="button" id="btn-gpu-bench-toggle" class="ios-btn ios-btn-primary" data-i18n="startGpuBench">Start GPU test</button>
               <button type="button" id="btn-gpu-bench-reset" class="ios-btn ios-btn-secondary" data-i18n="benchReset">Reset</button>
             </div>
 
@@ -671,38 +748,38 @@
 
             <div class="live-chart-box">
               <div class="chart-title-row">
-                <span class="chart-question" data-i18n="gpuBenchChartTitle">Does Adreno 640 sustain shader throughput or drop clocks?</span>
+                <span class="chart-question" data-i18n="gpuBenchChartTitle">GPU throughput over time</span>
                 <span class="mono chart-badge" id="val-gpu-bench-pct">--%</span>
               </div>
               <svg id="svg-bench-gpu" class="bench-svg" viewBox="0 0 320 116" preserveAspectRatio="none" role="img" aria-label="GPU throttling performance graph"></svg>
               <div class="chart-scale-row mono">
                 <span id="meta-bench-gpu-start">0s</span>
-                <span data-i18n="benchScaleLegend">Green >= 85% | Amber 70-84% | Red < 70%</span>
+                <span data-i18n="benchScaleLegend">Green >= 85% | Amber 70-84% | Red &lt; 70%</span>
                 <span id="meta-bench-gpu-end">0s</span>
               </div>
             </div>
 
             <dl class="spec-grid">
               <div class="spec-cell">
-                <dt data-i18n="benchMaxLabel">Peak Speed</dt>
+                <dt data-i18n="benchMaxLabel">Peak</dt>
                 <dd class="mono" id="val-gpu-bench-max">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="benchAvgLabel">Average Speed</dt>
+                <dt data-i18n="benchAvgLabel">Average</dt>
                 <dd class="mono" id="val-gpu-bench-avg">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="benchMinLabel">Minimum Speed</dt>
+                <dt data-i18n="benchMinLabel">Minimum</dt>
                 <dd class="mono" id="val-gpu-bench-min">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="benchGpuClockLabel">Clock / Thermal</dt>
+                <dt data-i18n="benchGpuClockLabel">Clock / Drop / Temp</dt>
                 <dd class="mono" id="val-gpu-bench-stat">--</dd>
               </div>
             </dl>
 
-            <pre class="code-well mono" id="gpu-bench-text" data-i18n="gpuBenchIdleText">Ready. Choose shader intensity and duration, then press Start GPU Test.</pre>
-            <p class="micro-note" data-i18n="gpuBenchFoot">Tracks completed shader passes per second alongside kgsl-3d0/gpuclk, gpu_busy_percentage, and gpuss-0-usr temperature.</p>
+            <pre class="code-well mono" id="gpu-bench-text" data-i18n="gpuBenchIdleText">Pick shader load and duration, then start the test.</pre>
+            <p class="micro-note" data-i18n="gpuBenchFoot">Tracks pixel passes per second with kgsl-3d0/gpuclk, gpu_busy_percentage, and gpuss-0-usr.</p>
           </div>
         </div>
       </section>
@@ -711,60 +788,60 @@
       <section id="panel-updates" role="tabpanel" aria-labelledby="tab-updates" class="panel-stack" hidden>
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="updStatusTitle">Kernel Version &amp; GitHub Check</h2>
+            <h2 class="section-label" data-i18n="updStatusTitle">Version &amp; GitHub</h2>
             <span class="status-pill mono" id="badge-upd-status" data-tone="neutral">...</span>
           </div>
           <div class="inset-group group-pad">
-            <p class="group-caption" data-i18n="updStatusDesc">Compares your installed build against official releases on GitHub (fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified).</p>
+            <p class="group-caption" data-i18n="updStatusDesc">Compares this build against releases at fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified.</p>
             <dl class="spec-grid">
               <div class="spec-cell">
-                <dt data-i18n="updInstalledLabel">Installed Kernel</dt>
+                <dt data-i18n="updInstalledLabel">Installed</dt>
                 <dd class="mono" id="val-upd-installed">E404 R7 (4.19.404R)</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="updVariantLabel">Variant / Module</dt>
+                <dt data-i18n="updVariantLabel">Variant / module</dt>
                 <dd class="mono" id="val-upd-variant">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="updLatestLabel">GitHub Latest</dt>
+                <dt data-i18n="updLatestLabel">GitHub latest</dt>
                 <dd class="mono" id="val-upd-latest">--</dd>
               </div>
               <div class="spec-cell">
-                <dt data-i18n="updCheckedLabel">Published / Checked</dt>
+                <dt data-i18n="updCheckedLabel">Published / checked</dt>
                 <dd class="mono" id="val-upd-checked">--</dd>
               </div>
             </dl>
-            <p class="micro-note" id="val-upd-verdict" data-i18n="updLoadingText">Fetching latest release notes and commits from GitHub...</p>
+            <p class="micro-note" id="val-upd-verdict" data-i18n="updLoadingText">Fetching release notes and commits from GitHub.</p>
             <div class="action-row">
-              <button type="button" id="btn-check-updates" class="ios-btn ios-btn-primary" data-i18n="updCheckBtn">Check GitHub Now</button>
-              <a id="link-gh-releases" href="https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases" target="_blank" rel="noopener noreferrer" class="ios-btn ios-btn-secondary link-btn" data-i18n="updOpenRepoBtn">Open GitHub Releases</a>
+              <button type="button" id="btn-check-updates" class="ios-btn ios-btn-primary" data-i18n="updCheckBtn">Check now</button>
+              <a id="link-gh-releases" href="https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases" target="_blank" rel="noopener noreferrer" class="ios-btn ios-btn-secondary link-btn" data-i18n="updOpenRepoBtn">Open releases</a>
             </div>
           </div>
         </div>
 
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="updChangelogTitle">Release Changelogs &amp; Downloads</h2>
+            <h2 class="section-label" data-i18n="updChangelogTitle">Releases &amp; downloads</h2>
             <span class="mono quiet-badge" id="val-upd-rel-count">--</span>
           </div>
 
           <div id="upd-loading" class="inset-group group-pad">
-            <p class="row-title" data-i18n="updLoadingHead">Loading GitHub releases...</p>
-            <p class="micro-note" data-i18n="updLoadingText">Fetching latest release notes and commits from GitHub...</p>
+            <p class="row-title" data-i18n="updLoadingHead">Loading releases...</p>
+            <p class="micro-note" data-i18n="updLoadingText">Fetching release notes and commits from GitHub.</p>
           </div>
 
           <div id="upd-error" class="inset-group group-pad" hidden>
-            <p class="row-title" data-i18n="updErrorHead">Could not fetch GitHub updates</p>
+            <p class="row-title" data-i18n="updErrorHead">GitHub unreachable</p>
             <p class="micro-note" id="val-upd-error-detail"></p>
             <div class="action-row">
-              <button type="button" id="btn-upd-retry" class="ios-btn ios-btn-primary" data-i18n="updRetryBtn">Retry Check</button>
-              <a href="https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases" target="_blank" rel="noopener noreferrer" class="ios-btn ios-btn-secondary link-btn" data-i18n="updOpenRepoBtn">Open GitHub Releases</a>
+              <button type="button" id="btn-upd-retry" class="ios-btn ios-btn-primary" data-i18n="updRetryBtn">Retry</button>
+              <a href="https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases" target="_blank" rel="noopener noreferrer" class="ios-btn ios-btn-secondary link-btn" data-i18n="updOpenRepoBtn">Open releases</a>
             </div>
           </div>
 
           <div id="upd-empty" class="inset-group group-pad" hidden>
-            <p class="row-title" data-i18n="updEmptyHead">No GitHub releases found</p>
-            <p class="micro-note" data-i18n="updEmptyDesc">No tagged releases are published in this repository yet. Check recent branch commits below.</p>
+            <p class="row-title" data-i18n="updEmptyHead">No releases yet</p>
+            <p class="micro-note" data-i18n="updEmptyDesc">No tagged releases exist in this repo yet. Recent commits are below.</p>
           </div>
 
           <div id="upd-latest-card" class="inset-group group-pad" hidden>
@@ -777,9 +854,9 @@
             </div>
 
             <div class="release-assets-block" id="upd-assets-wrap" hidden>
-              <p class="bench-field-label" data-i18n="updDownloadsLabel">Flashable Kernel ZIPs</p>
+              <p class="bench-field-label" data-i18n="updDownloadsLabel">Kernel ZIPs</p>
               <div class="asset-list" id="upd-rel-assets"></div>
-              <p class="micro-note" data-i18n="updAssetHint">Choose BPF for Android 15 to 17+ AOSP ROMs, or NON-BPF for Android 12 to 14, MIUI, and HyperOS.</p>
+              <p class="micro-note" data-i18n="updAssetHint">Use BPF for Android 15 to 17+ AOSP ROMs, or NON-BPF for Android 12 to 14, MIUI, and HyperOS.</p>
             </div>
 
             <div class="clock-block-divider" aria-hidden="true"></div>
@@ -787,18 +864,18 @@
           </div>
 
           <div id="upd-history-wrap" class="release-history-stack" hidden>
-            <h3 class="section-label" data-i18n="updPrevReleasesTitle">Previous Releases</h3>
+            <h3 class="section-label" data-i18n="updPrevReleasesTitle">Previous releases</h3>
             <div id="upd-history-list" class="release-history-stack"></div>
           </div>
         </div>
 
         <div class="section-wrap">
           <div class="section-header-row">
-            <h2 class="section-label" data-i18n="updCommitsTitle">Recent Commits (main-susfs)</h2>
+            <h2 class="section-label" data-i18n="updCommitsTitle">Recent commits (main-susfs)</h2>
             <a href="https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/commits/main-susfs" target="_blank" rel="noopener noreferrer" class="quiet-badge inline-text-link" data-i18n="updViewCommitsLink">View on GitHub</a>
           </div>
           <div id="upd-commits-card" class="inset-group group-pad">
-            <p class="micro-note" id="val-commits-status" data-i18n="updCommitsLoading">Loading branch commits from GitHub...</p>
+            <p class="micro-note" id="val-commits-status" data-i18n="updCommitsLoading">Loading commits...</p>
             <div id="upd-commits-list" class="commit-list"></div>
           </div>
         </div>

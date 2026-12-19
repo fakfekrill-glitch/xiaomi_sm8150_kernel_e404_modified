@@ -203,7 +203,7 @@ zipbuild() {
  ║  Compiler   : Neutron Clang 24 (-mtune=a76) ║
  ║  Maintainer : Dalu Raziq Hidayatullah       ║
  ╠═════════════════════════════════════════════╣
- ║  CLI: Run 'e404' or 'e404 check' in Termux  ║
+ ║  UI: Open BakaSU WebUI (e404_cli module)    ║
  ╚═════════════════════════════════════════════╝
 EOF
     else
@@ -229,7 +229,7 @@ EOF
  ║  Compiler   : Neutron Clang 24 (-mtune=a76) ║
  ║  Maintainer : Dalu Raziq Hidayatullah       ║
  ╠═════════════════════════════════════════════╣
- ║  CLI: Run 'e404' or 'e404 check' in Termux  ║
+ ║  UI: Open BakaSU WebUI (e404_cli module)    ║
  ╚═════════════════════════════════════════════╝
 EOF
     fi
