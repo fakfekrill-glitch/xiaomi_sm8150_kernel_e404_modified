@@ -98,14 +98,22 @@
       "rv /sys/class/power_supply/usb/voltage_now usb_volt",
       "UCUR=\"\"; [ -r /sys/class/power_supply/usb/input_current_now ] && { IFS= read -r UCUR < /sys/class/power_supply/usb/input_current_now || true; }; [ -z \"$UCUR\" ] && [ -r /sys/class/power_supply/usb/current_now ] && { IFS= read -r UCUR < /sys/class/power_supply/usb/current_now || true; }; kv usb_curr \"$UCUR\"",
       "rv /sys/kernel/fast_charge/force_fast_charge fc",
+      "rv /sys/kernel/e404/batt_profile batt_profile",
+      "rv /sys/kernel/e404/batt_capacity_mah batt_cap_mah",
+      "rv /sys/kernel/e404/kgsl_skip_zeroing kgsl_zero",
+      "rv /sys/kernel/e404/file_sync file_sync",
       "SDIR=/data/local/tmp; [ -d /data/adb ] && SDIR=/data/adb",
       "rv \"$SDIR/e404_chgstop.limit\" chgstop",
       // Parse e404_boot.conf in-shell to avoid spawning sed/head on every poll.
-      "BC=0; BZ=\"\"; BW=\"\"",
-      "if [ -s /data/adb/e404_boot.conf ]; then BC=1; while IFS='=' read -r _bk _bv || [ -n \"$_bk\" ]; do case \"$_bk\" in ZRAM_ALGO) BZ=$_bv ;; UFS_WB) BW=$_bv ;; esac; done < /data/adb/e404_boot.conf; fi",
+      "BC=0; BZ=\"\"; BW=\"\"; BBP=\"\"; BBC=\"\"; BKZ=\"\"; BFS=\"\"",
+      "if [ -s /data/adb/e404_boot.conf ]; then BC=1; while IFS='=' read -r _bk _bv || [ -n \"$_bk\" ]; do case \"$_bk\" in ZRAM_ALGO) BZ=$_bv ;; UFS_WB) BW=$_bv ;; BATT_PROFILE) BBP=$_bv ;; BATT_CAP_MAH) BBC=$_bv ;; KGSL_SKIP_ZERO) BKZ=$_bv ;; FILE_SYNC) BFS=$_bv ;; esac; done < /data/adb/e404_boot.conf; fi",
       "kv boot_conf \"$BC\"",
       "kv boot_zram \"$BZ\"",
       "kv boot_wb \"$BW\"",
+      "kv boot_batt_prof \"$BBP\"",
+      "kv boot_batt_cap \"$BBC\"",
+      "kv boot_kgsl_zero \"$BKZ\"",
+      "kv boot_fsync \"$BFS\"",
     ];
     if (s._ufs_dir) {
       lines.push(
@@ -195,7 +203,7 @@
     mem_tot: "7646208",
     mem_avail: "4820000",
     zram_algo: "lzo-rle [lz4] zstd",
-    zram_mm: "390000000 135000000",
+    zram_mm: "390000000 135000000 148000000",
     mglru: "0x0001",
     bat_cap: "82",
     bat_stat: "Discharging",
@@ -208,6 +216,10 @@
     usb_qc: "0",
     fc: "1",
     chgstop: "",
+    batt_profile: "1",
+    batt_cap_mah: "0",
+    kgsl_zero: "0",
+    file_sync: "1",
     boot_conf: "0",
     wb_on: "1",
     wb_avail: "10",
@@ -226,8 +238,8 @@
     cake_st: "builtin",
     iface: "wlan0",
     ip4: "192.168.1.42",
-    mod_ver: "v7.8",
-    mod_code: "78",
+    mod_ver: "v7.9",
+    mod_code: "79",
     k_variant: "BPF",
     k_build: "Neutron Clang 24.0.0",
     net_raw: "qdisc mq 0: root|qdisc fq_codel 0: parent :1",
@@ -295,6 +307,7 @@
   let pollStartedAt = 0;
   let toastTimer = null;
   let bootSaveTimer = null;
+  let syncTimer = null;
   let glintTimer = null;
   let prevCpu = null;
   let currentState = {};
@@ -302,19 +315,23 @@
   let pollInFlight = false;
   let activeCmdCount = 0;
   let zramBusy = false;
+  let diagBusy = false;
   let mutationEpoch = 0;
   let cmdChain = Promise.resolve();
   let kcalDirty = false;
   let hsicDirty = false;
   let memDirty = false;
   let clocksDirty = false;
+  let battCapDirty = false;
   let lastSyncedKcal = "";
   let lastSyncedHsic = "";
   let lastSyncedPc = "0";
+  let lastSyncedBattCap = "";
   let previewTick = 0;
   let activateTabFn = null;
   let lastRenderedVariant = "";
   const controlLocks = new Map();
+  const staticLists = {};
 
   const updatesState = {
     status: "idle",
@@ -851,14 +868,29 @@
     if (barRam && barRam.style.width !== pctW) barRam.style.width = pctW;
 
     let zramUsedMb = "0";
+    let zramComprMb = "0";
+    let zramRatio = "--";
+    let zramRamPart = "";
     if (s.zram_mm) {
       const cols = s.zram_mm.trim().split(/\s+/);
-      if (cols[0]) zramUsedMb = String(Math.round((parseInt(cols[0], 10) || 0) / 1048576));
+      const origB = parseInt(cols[0], 10) || 0;
+      const comprB = parseInt(cols[1], 10) || 0;
+      zramUsedMb = String(Math.round(origB / 1048576));
+      zramComprMb = String(Math.round(comprB / 1048576));
+      if (origB > 0 && comprB > 0) zramRatio = (origB / comprB).toFixed(1) + "x";
+      if (cols.length >= 3 && /^\d+$/.test(cols[2])) {
+        zramRamPart = " | " + Math.round((parseInt(cols[2], 10) || 0) / 1048576) + " MB " + t("zramRamWord");
+      }
     }
     const zramAlgo = extractBracketed(s.zram_algo);
+    const zramMeta = zramRatio !== "--" ? zramRatio + zramRamPart + ", " + zramAlgo : zramAlgo;
     setText(
       byId("val-ram-detail"),
-      t("availShort") + " " + availMb + " MB | ZRAM " + zramUsedMb + " MB (" + zramAlgo + ") | MGLRU " + (s.mglru || "--")
+      t("availShort") + " " + availMb + " MB | ZRAM " + zramUsedMb + " MB (" + zramMeta + ") | MGLRU " + (s.mglru || "--")
+    );
+    setText(
+      byId("val-zram-stat"),
+      "ZRAM (" + zramAlgo + "): " + zramUsedMb + " -> " + zramComprMb + " MB | " + zramRatio + zramRamPart
     );
 
     const cap = s.bat_cap || "--";
@@ -873,7 +905,7 @@
     else if (effProf === "0") prof = "battery";
     else if (effProf === "1") prof = "balanced";
     setText(byId("badge-profile"), prof.toUpperCase());
-    document.querySelectorAll("[data-profile]").forEach((btn) => {
+    (staticLists.profileBtns || []).forEach((btn) => {
       const want = btn.getAttribute("data-profile") === prof ? "true" : "false";
       if (btn.getAttribute("aria-pressed") !== want) btn.setAttribute("aria-pressed", want);
     });
@@ -939,7 +971,7 @@
     }
 
     const activeQdisc = resolveLocked("qdisc_def", s.qdisc_def || "");
-    document.querySelectorAll(".qdisc-btn").forEach((btn) => {
+    (staticLists.qdiscBtns || []).forEach((btn) => {
       const want = btn.getAttribute("data-qdisc") === activeQdisc ? "true" : "false";
       if (btn.getAttribute("aria-pressed") !== want) btn.setAttribute("aria-pressed", want);
     });
@@ -981,6 +1013,21 @@
     const idleTag = wbIdlePaused ? " (idle)" : s.wb_on === "" && hasBridge() ? " (N/A)" : "";
     setText(byId("val-ufs-meta"), t("availShort") + ": " + availBuf + idleTag + " | Cur: " + curText + " | Life: " + lifeText);
 
+    const effBattProf = resolveLocked("batt_profile", s.batt_profile !== undefined && s.batt_profile !== "" ? s.batt_profile : "1");
+    (staticLists.battProfBtns || []).forEach((btn) => {
+      const want = btn.getAttribute("data-batt-prof") === effBattProf ? "true" : "false";
+      if (btn.getAttribute("aria-pressed") !== want) btn.setAttribute("aria-pressed", want);
+    });
+    const effBattCap = resolveLocked("batt_cap_mah", s.batt_cap_mah !== undefined && s.batt_cap_mah !== "" ? s.batt_cap_mah : "0");
+    const profMah = effBattProf === "0" ? "5160" : effBattProf === "2" ? "6500" : "6000";
+    const capNum = parseInt(effBattCap, 10) || 0;
+    setText(byId("badge-batt-prof"), profMah + " mAh | " + (capNum > 0 ? capNum + " mAh" : "Auto"));
+    if (!battCapDirty && effBattCap !== lastSyncedBattCap) {
+      const inpCap = byId("inp-batt-cap");
+      if (inpCap && document.activeElement !== inpCap) inpCap.value = String(capNum);
+      lastSyncedBattCap = effBattCap;
+    }
+
     const bootBadge = byId("badge-boot-state");
     setText(bootBadge, s.boot_conf === "1" ? t("bootConfigured") : t("bootEmpty"));
     if (bootBadge) bootBadge.setAttribute("data-tone", s.boot_conf === "1" ? "ok" : "neutral");
@@ -988,7 +1035,7 @@
 
     const activeZram = extractBracketed(s.zram_algo);
     const dispZram = resolveLocked("zram_algo", activeZram);
-    document.querySelectorAll(".zram-btn").forEach((btn) => {
+    (staticLists.zramBtns || []).forEach((btn) => {
       const z = btn.getAttribute("data-zram");
       const want = z === dispZram ? "true" : "false";
       if (btn.getAttribute("aria-pressed") !== want) btn.setAttribute("aria-pressed", want);
@@ -1008,7 +1055,7 @@
       if (rngTtl && document.activeElement !== rngTtl && rngTtl.value !== vmTtl) rngTtl.value = vmTtl;
       setText(numTtl, vmTtl + "ms");
       lastSyncedPc = vmPc;
-      document.querySelectorAll(".pc-btn").forEach((btn) => {
+      (staticLists.pcBtns || []).forEach((btn) => {
         const want = btn.getAttribute("data-pc") === vmPc ? "true" : "false";
         if (btn.getAttribute("aria-pressed") !== want) btn.setAttribute("aria-pressed", want);
       });
@@ -1016,6 +1063,15 @@
 
     setSwitchState("sw-hbm", isHbmOn(resolveLocked("hbm", s.hbm)));
     setSwitchState("sw-dt2w", resolveLocked("dt2w", s.dt2w) === "1");
+
+    const effKgslZero = resolveLocked("kgsl_zero", s.kgsl_zero !== undefined && s.kgsl_zero !== "" ? s.kgsl_zero : "0");
+    const effFsync = resolveLocked("file_sync", s.file_sync !== undefined && s.file_sync !== "" ? s.file_sync : "1");
+    setSwitchState("sw-kgsl-zero", effKgslZero === "1");
+    setSwitchState("sw-fsync", effFsync !== "0");
+    const advBadge = byId("badge-adv-state");
+    const advCustom = effKgslZero === "1" || effFsync === "0";
+    setText(advBadge, advCustom ? t("clkModeManual") : t("clkModeAuto"));
+    if (advBadge) advBadge.setAttribute("data-tone", advCustom ? "warn" : "neutral");
 
     const kcalText = s.kcal || "256/256/256";
     setText(byId("val-kcal-badge"), kcalText);
@@ -1274,6 +1330,13 @@
     if (s.mglru_ttl !== undefined && /^\d{1,5}$/.test(s.mglru_ttl)) lines.push("MGLRU_TTL=" + s.mglru_ttl);
     if (s.kcal && /^\d{1,3}\/\d{1,3}\/\d{1,3}$/.test(s.kcal)) lines.push("KCAL_RGB=" + s.kcal);
     if (s.kcal_hsic && /^\d{1,4}\/\d{1,3}\/\d{1,3}\/\d{1,3}$/.test(s.kcal_hsic)) lines.push("KCAL_HSIC=" + s.kcal_hsic);
+    if (s.batt_profile === "0" || s.batt_profile === "1" || s.batt_profile === "2") lines.push("BATT_PROFILE=" + s.batt_profile);
+    if (s.batt_cap_mah !== undefined && /^\d{1,5}$/.test(s.batt_cap_mah)) {
+      const cap = parseInt(s.batt_cap_mah, 10);
+      if (cap === 0 || (cap >= 2000 && cap <= 10000)) lines.push("BATT_CAP_MAH=" + cap);
+    }
+    if (s.kgsl_zero === "0" || s.kgsl_zero === "1") lines.push("KGSL_SKIP_ZERO=" + s.kgsl_zero);
+    if (s.file_sync === "0" || s.file_sync === "1") lines.push("FILE_SYNC=" + s.file_sync);
     return lines.join("\\n");
   }
 
@@ -1316,7 +1379,20 @@
     bootSaveTimer = setTimeout(() => {
       bootSaveTimer = null;
       saveBootConfig(true);
-    }, 400);
+    }, 300);
+  }
+
+  // Coalesce post-write telemetry polls outside cmdChain so rapid taps never wait on polls.
+  function scheduleTelemetrySync(delayMs = 80) {
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      if (activeCmdCount > 0) {
+        scheduleTelemetrySync(60);
+        return;
+      }
+      refreshTelemetry(true);
+    }, delayMs);
   }
 
   function runE404Command(args, label, lockSpec, opts) {
@@ -1329,6 +1405,7 @@
     const onDone = opts && typeof opts.onDone === "function" ? opts.onDone : null;
     const skipRefresh = Boolean(opts && opts.skipRefresh);
     const skipAutoSave = Boolean(opts && opts.skipAutoSave);
+    const statePatch = opts && opts.statePatch && typeof opts.statePatch === "object" ? opts.statePatch : null;
     mutationEpoch += 1;
     const myEpoch = mutationEpoch;
     if (lockSpec && lockSpec.key) {
@@ -1342,20 +1419,19 @@
         const out = (res.stdout || res.stderr || "").trim();
         if (onDone) onDone(res);
         if (res.errno === 0) {
+          if (statePatch) Object.assign(currentState, statePatch);
           const prettyOut = out.replace(/TCP Congestion:\s*bbr\b/gi, "TCP Congestion: BBRv3");
           showToast(prettyOut || label + ": " + t("appliedMsg"), "ok");
-          if (myEpoch === mutationEpoch && !skipRefresh) {
-            await refreshTelemetry(true);
-            if (autoSaveBoot && !skipAutoSave) scheduleAutoBootSave();
-          }
+          if (autoSaveBoot && !skipAutoSave) scheduleAutoBootSave();
+          if (myEpoch === mutationEpoch && !skipRefresh) scheduleTelemetrySync(80);
         } else if (res.errno === 2) {
           if (lockSpec && lockSpec.key) controlLocks.delete(lockSpec.key);
           showToast(out || label + ": " + t("zramQueuedMsg"), "ok");
-          if (!skipRefresh) await refreshTelemetry(true);
+          if (!skipRefresh) scheduleTelemetrySync(40);
         } else {
           if (lockSpec && lockSpec.key) controlLocks.delete(lockSpec.key);
           showToast(out || t("cmdFailed"), "error");
-          if (!skipRefresh) await refreshTelemetry(true);
+          if (!skipRefresh) scheduleTelemetrySync(0);
         }
       } finally {
         activeCmdCount = Math.max(0, activeCmdCount - 1);
@@ -2650,17 +2726,18 @@
     document.getElementById("btn-refresh").addEventListener("click", () => refreshTelemetry(true));
 
     const profCodeMap = { battery: "0", balanced: "1", performance: "2" };
-    document.querySelectorAll("[data-profile]").forEach((btn) => {
+    (staticLists.profileBtns || []).forEach((btn) => {
       btn.addEventListener("click", () => {
         const p = btn.getAttribute("data-profile");
         if (p) {
-          document.querySelectorAll("[data-profile]").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
-          const badgeProf = document.getElementById("badge-profile");
-          if (badgeProf) badgeProf.textContent = p.toUpperCase();
-          runE404Command("profile " + p, p, profCodeMap[p] ? { key: "fas_prof", value: profCodeMap[p] } : null, {
+          staticLists.profileBtns.forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+          setText(byId("badge-profile"), p.toUpperCase());
+          const fpVal = profCodeMap[p];
+          const pwb = p === "battery" ? "0" : "1";
+          runE404Command("profile " + p, p, fpVal ? { key: "fas_prof", value: fpVal } : null, {
+            statePatch: { fas_prof: fpVal, fas: "1", boot_wb: pwb, wb_on: pwb },
             onDone: (res) => {
               if (res.errno === 0) {
-                const pwb = p === "battery" ? "0" : "1";
                 currentState.boot_wb = pwb;
                 lockControl("boot_wb", pwb);
               }
@@ -2670,39 +2747,41 @@
       });
     });
 
-    document.getElementById("sw-fas").addEventListener("click", () => {
-      const next = document.getElementById("sw-fas").getAttribute("aria-checked") !== "true";
+    byId("sw-fas").addEventListener("click", () => {
+      const next = byId("sw-fas").getAttribute("aria-checked") !== "true";
       const val = next ? "1" : "0";
       setSwitchState("sw-fas", next);
-      runE404Command("fas " + val, "FAS", { key: "fas", value: val });
+      runE404Command("fas " + val, "FAS", { key: "fas", value: val }, { statePatch: { fas: val } });
     });
 
-    document.getElementById("sw-game").addEventListener("click", () => {
-      const next = document.getElementById("sw-game").getAttribute("aria-checked") !== "true";
+    byId("sw-game").addEventListener("click", () => {
+      const next = byId("sw-game").getAttribute("aria-checked") !== "true";
       const val = next ? "1" : "0";
       setSwitchState("sw-game", next);
-      runE404Command("game " + val, "Game Touch", { key: "game", value: val });
+      runE404Command("game " + val, "Game Touch", { key: "game", value: val }, {
+        statePatch: { game_ov: next ? "2" : "0", game_gm: val },
+      });
     });
 
-    document.querySelectorAll(".qdisc-btn").forEach((btn) => {
+    (staticLists.qdiscBtns || []).forEach((btn) => {
       btn.addEventListener("click", () => {
         const q = btn.getAttribute("data-qdisc");
         if (q) {
-          document.querySelectorAll(".qdisc-btn").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
-          runE404Command("net qdisc " + q, "Qdisc: " + q, { key: "qdisc_def", value: q });
+          staticLists.qdiscBtns.forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+          runE404Command("net qdisc " + q, "Qdisc: " + q, { key: "qdisc_def", value: q }, { statePatch: { qdisc_def: q } });
         }
       });
     });
 
-    document.getElementById("btn-net-reset").addEventListener("click", () => {
+    byId("btn-net-reset").addEventListener("click", () => {
       runE404Command("net reset", "Network Reset");
     });
 
-    document.getElementById("sw-fc").addEventListener("click", () => {
-      const next = document.getElementById("sw-fc").getAttribute("aria-checked") !== "true";
+    byId("sw-fc").addEventListener("click", () => {
+      const next = byId("sw-fc").getAttribute("aria-checked") !== "true";
       const val = next ? "1" : "0";
       setSwitchState("sw-fc", next);
-      runE404Command("fc " + val, "Fast Charge", { key: "fc", value: val });
+      runE404Command("fc " + val, "Fast Charge", { key: "fc", value: val }, { statePatch: { fc: val } });
     });
 
     const rngChg = document.getElementById("rng-chgstop");
@@ -2724,11 +2803,12 @@
       runE404Command("chgstop off", "Charge Stop Off");
     });
 
-    document.getElementById("sw-wb").addEventListener("click", () => {
-      const next = document.getElementById("sw-wb").getAttribute("aria-checked") !== "true";
+    byId("sw-wb").addEventListener("click", () => {
+      const next = byId("sw-wb").getAttribute("aria-checked") !== "true";
       const val = next ? "1" : "0";
       setSwitchState("sw-wb", next);
       runE404Command("wb " + val, "UFS WriteBooster", { key: "wb_on", value: val }, {
+        statePatch: { boot_wb: val, wb_on: val },
         onDone: (res) => {
           if (res.errno === 0) {
             currentState.boot_wb = val;
@@ -2739,34 +2819,91 @@
       });
     });
 
-    document.getElementById("sw-autosave").addEventListener("click", () => {
+    (staticLists.battProfBtns || []).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const bp = btn.getAttribute("data-batt-prof");
+        if (!/^[012]$/.test(bp || "")) return;
+        staticLists.battProfBtns.forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+        runE404Command("batt profile " + bp, "Battery profile", { key: "batt_profile", value: bp }, {
+          statePatch: { batt_profile: bp },
+        });
+      });
+    });
+
+    const inpBattCap = byId("inp-batt-cap");
+    if (inpBattCap) {
+      inpBattCap.addEventListener("input", () => {
+        battCapDirty = true;
+      });
+    }
+    byId("btn-batt-cap-apply").addEventListener("click", () => {
+      const raw = inpBattCap ? inpBattCap.value.trim() : "";
+      if (!/^\d+$/.test(raw)) {
+        showToast(t("battCapInvalid"), "error");
+        return;
+      }
+      const cap = parseInt(raw, 10);
+      if (cap !== 0 && (cap < 2000 || cap > 10000)) {
+        showToast(t("battCapInvalid"), "error");
+        return;
+      }
+      battCapDirty = false;
+      lastSyncedBattCap = String(cap);
+      runE404Command("batt cap " + cap, "Battery mAh", { key: "batt_cap_mah", value: String(cap) }, {
+        statePatch: { batt_cap_mah: String(cap) },
+      });
+    });
+    byId("btn-batt-cap-auto").addEventListener("click", () => {
+      battCapDirty = false;
+      lastSyncedBattCap = "0";
+      if (inpBattCap) inpBattCap.value = "0";
+      runE404Command("batt cap 0", "Battery mAh Auto", { key: "batt_cap_mah", value: "0" }, {
+        statePatch: { batt_cap_mah: "0" },
+      });
+    });
+
+    byId("sw-autosave").addEventListener("click", () => {
       autoSaveBoot = !autoSaveBoot;
       safeSetStorage("e404_autosave_boot", autoSaveBoot ? "1" : "0");
       setSwitchState("sw-autosave", autoSaveBoot);
     });
-    document.getElementById("btn-boot-save").addEventListener("click", () => saveBootConfig(false));
-    document.getElementById("btn-boot-clear").addEventListener("click", clearBootConfig);
+    byId("btn-boot-save").addEventListener("click", () => saveBootConfig(false));
+    byId("btn-boot-clear").addEventListener("click", clearBootConfig);
 
-    document.getElementById("sw-hbm").addEventListener("click", () => {
-      const next = document.getElementById("sw-hbm").getAttribute("aria-checked") !== "true";
+    byId("sw-hbm").addEventListener("click", () => {
+      const next = byId("sw-hbm").getAttribute("aria-checked") !== "true";
       const val = next ? "1" : "0";
       setSwitchState("sw-hbm", next);
-      runE404Command("hbm " + val, "Display HBM", { key: "hbm", value: val });
+      runE404Command("hbm " + val, "Display HBM", { key: "hbm", value: val }, { statePatch: { hbm: val } });
     });
 
-    document.getElementById("sw-dt2w").addEventListener("click", () => {
-      const next = document.getElementById("sw-dt2w").getAttribute("aria-checked") !== "true";
+    byId("sw-dt2w").addEventListener("click", () => {
+      const next = byId("sw-dt2w").getAttribute("aria-checked") !== "true";
       const val = next ? "1" : "0";
       setSwitchState("sw-dt2w", next);
-      runE404Command("dt2w " + val, "DT2W", { key: "dt2w", value: val });
+      runE404Command("dt2w " + val, "DT2W", { key: "dt2w", value: val }, { statePatch: { dt2w: val } });
     });
 
-    document.querySelectorAll(".zram-btn").forEach((btn) => {
+    byId("sw-kgsl-zero").addEventListener("click", () => {
+      const next = byId("sw-kgsl-zero").getAttribute("aria-checked") !== "true";
+      const val = next ? "1" : "0";
+      setSwitchState("sw-kgsl-zero", next);
+      runE404Command("kgsl_zero " + val, "KGSL skip zeroing", { key: "kgsl_zero", value: val }, { statePatch: { kgsl_zero: val } });
+    });
+
+    byId("sw-fsync").addEventListener("click", () => {
+      const next = byId("sw-fsync").getAttribute("aria-checked") !== "true";
+      const val = next ? "1" : "0";
+      setSwitchState("sw-fsync", next);
+      runE404Command("fsync " + val, "file_sync", { key: "file_sync", value: val }, { statePatch: { file_sync: val } });
+    });
+
+    (staticLists.zramBtns || []).forEach((btn) => {
       btn.addEventListener("click", () => {
         if (zramBusy) return;
         const algo = btn.getAttribute("data-zram");
         if (!algo) return;
-        const zramBtns = document.querySelectorAll(".zram-btn");
+        const zramBtns = staticLists.zramBtns;
         // Guard only ZRAM buttons during switch so other controls stay responsive.
         // Batasi hanya tombol ZRAM saat switching agar kontrol lain tetap responsif.
         zramBusy = true;
@@ -2805,13 +2942,13 @@
       memDirty = true;
       numTtl.textContent = rngTtl.value + "ms";
     });
-    document.querySelectorAll(".pc-btn").forEach((btn) => {
+    (staticLists.pcBtns || []).forEach((btn) => {
       btn.addEventListener("click", () => {
         const pc = btn.getAttribute("data-pc");
         if (pc === null) return;
         memDirty = true;
         lastSyncedPc = pc;
-        document.querySelectorAll(".pc-btn").forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
+        staticLists.pcBtns.forEach((b) => b.setAttribute("aria-pressed", b === btn ? "true" : "false"));
       });
     });
     document.getElementById("btn-mem-apply").addEventListener("click", () => {
@@ -2918,8 +3055,8 @@
       runE404Command("clock reset", "Clocks Default");
     });
 
-    document.getElementById("btn-run-check").addEventListener("click", async () => {
-      const outEl = document.getElementById("diag-output");
+    byId("btn-run-check").addEventListener("click", async () => {
+      const outEl = byId("diag-output");
       outEl.removeAttribute("data-i18n");
       if (!hasBridge()) {
         outEl.textContent = t("readonlyMsg");
@@ -2929,6 +3066,26 @@
       const res = await execShell(cmd);
       const clean = (res.stdout || res.stderr || t("cmdFailed")).replace(/\x1b\[[0-9;]*m/g, "").trim();
       outEl.textContent = clean;
+    });
+
+    byId("btn-export-diag").addEventListener("click", async () => {
+      if (diagBusy) return;
+      const outEl = byId("diag-output");
+      if (!hasBridge()) {
+        showToast(t("readonlyMsg"), "error");
+        return;
+      }
+      diagBusy = true;
+      try {
+        const cmd = E404_FIND_SHELL + "\n" + '[ -n "$E404_BIN" ] && "$E404_BIN" export_diag';
+        const res = await execShell(cmd, 12000);
+        const clean = (res.stdout || res.stderr || t("cmdFailed")).trim();
+        outEl.removeAttribute("data-i18n");
+        outEl.textContent = clean;
+        showToast(res.errno === 0 ? clean || t("exportDiagDone") : clean || t("cmdFailed"), res.errno === 0 ? "ok" : "error");
+      } finally {
+        diagBusy = false;
+      }
     });
 
     document.getElementById("btn-cpu-bench-toggle").addEventListener("click", () => {
@@ -2983,6 +3140,7 @@
     }
     if (toastTimer) clearTimeout(toastTimer);
     if (bootSaveTimer) clearTimeout(bootSaveTimer);
+    if (syncTimer) clearTimeout(syncTimer);
     if (glintTimer) clearTimeout(glintTimer);
     if (benchState.cpu.running) stopCpuBench("stopped");
     if (benchState.gpu.running) stopGpuBench("stopped");
@@ -3004,6 +3162,11 @@
     lang = detectInitialLang();
     const savedTheme = safeGetStorage("e404_theme");
     theme = savedTheme === "light" || savedTheme === "dark" ? savedTheme : "dark";
+    staticLists.profileBtns = Array.from(document.querySelectorAll("[data-profile]"));
+    staticLists.zramBtns = Array.from(document.querySelectorAll(".zram-btn"));
+    staticLists.qdiscBtns = Array.from(document.querySelectorAll(".qdisc-btn"));
+    staticLists.pcBtns = Array.from(document.querySelectorAll(".pc-btn"));
+    staticLists.battProfBtns = Array.from(document.querySelectorAll(".batt-prof-btn"));
     setupTabs();
     bindEvents();
     applyTranslations();

@@ -325,6 +325,7 @@
               <button type="button" class="pill-btn zram-btn" data-zram="zstd" aria-pressed="false">zstd 1.5.7</button>
               <button type="button" class="pill-btn zram-btn" data-zram="lzo-rle" aria-pressed="false">lzo-rle</button>
             </div>
+            <p class="zram-stat-line mono" id="val-zram-stat">ZRAM: --</p>
 
             <div class="rgb-stack">
               <div class="rgb-row">
@@ -500,6 +501,30 @@
 
         <div class="section-wrap">
           <div class="section-header-row">
+            <h2 class="section-label" data-i18n="battTitle">Battery profile</h2>
+            <span class="mono quiet-badge" id="badge-batt-prof">6000 mAh | Auto</span>
+          </div>
+          <div class="inset-group group-pad">
+            <p class="group-caption" data-i18n="battDesc">Selects the battery capacity profile or overrides reported charge_full / charge_full_design in mAh.</p>
+            <div class="ios-seg-control" id="batt-profile-group" role="group" aria-label="Battery profile">
+              <button type="button" class="seg-choice batt-prof-btn" data-batt-prof="0" aria-pressed="false" data-i18n="battProf5160">5160 mAh</button>
+              <button type="button" class="seg-choice batt-prof-btn" data-batt-prof="1" aria-pressed="true" data-i18n="battProf6000">6000 mAh</button>
+              <button type="button" class="seg-choice batt-prof-btn" data-batt-prof="2" aria-pressed="false" data-i18n="battProf6500">6500 mAh</button>
+            </div>
+            <div class="batt-cap-row">
+              <label for="inp-batt-cap" class="rgb-label" data-i18n="battCapLabel">Custom mAh</label>
+              <input type="number" id="inp-batt-cap" class="num-input mono" min="0" max="10000" step="10" inputmode="numeric" placeholder="0" value="0">
+            </div>
+            <div class="action-row">
+              <button type="button" id="btn-batt-cap-apply" class="ios-btn ios-btn-primary" data-i18n="battCapApply">Apply mAh</button>
+              <button type="button" id="btn-batt-cap-auto" class="ios-btn ios-btn-secondary" data-i18n="battCapAuto">Auto (0)</button>
+            </div>
+            <p class="micro-note" data-i18n="battNote">Profile (5160/6000/6500) is read during fuel-gauge boot probe. Custom mAh updates charge_full immediately (0 restores learned capacity).</p>
+          </div>
+        </div>
+
+        <div class="section-wrap">
+          <div class="section-header-row">
             <h2 class="section-label" data-i18n="bootTitle">Apply on boot</h2>
             <span class="status-pill mono" id="badge-boot-state" data-tone="neutral">--</span>
           </div>
@@ -630,12 +655,50 @@
         <div class="section-wrap">
           <div class="section-header-row">
             <h2 class="section-label" data-i18n="diagTitle">Kernel check</h2>
-            <button type="button" id="btn-run-check" class="chrome-btn" data-i18n="runCheckBtn">Run check</button>
+            <div class="header-btn-group">
+              <button type="button" id="btn-run-check" class="chrome-btn" data-i18n="runCheckBtn">Run check</button>
+              <button type="button" id="btn-export-diag" class="chrome-btn" data-i18n="exportDiagBtn">Export log</button>
+            </div>
           </div>
           <div class="inset-group group-pad">
             <pre class="code-well mono" id="diag-output" data-i18n="diagPlaceholder">Tap Run check to read SELinux, BPF, MGLRU, ZRAM, I/O, network, and charging state.</pre>
             <p class="micro-note" data-i18n="diagFoot">Runs e404 check as root to read live state instead of VTS-masked /proc/config.gz.</p>
           </div>
+        </div>
+
+        <div class="section-wrap">
+          <details class="release-accordion adv-accordion" id="details-advanced">
+            <summary>
+              <span data-i18n="advTitle">Advanced kernel tweaks</span>
+              <span class="status-pill mono adv-badge" id="badge-adv-state" data-tone="neutral">Default</span>
+            </summary>
+            <div class="release-acc-body">
+              <p class="adv-warn-note" data-i18n="advWarnNote">Defaults are tuned for safety. Change these only if you understand the risk.</p>
+              <div class="adv-switch-list">
+                <div class="inset-row adv-row">
+                  <div class="row-copy">
+                    <span class="row-title" id="lbl-kgsl-zero" data-i18n="kgslZeroTitle">KGSL skip buffer zeroing</span>
+                    <span class="row-sub" id="desc-kgsl-zero" data-i18n="kgslZeroDesc">Skips clearing freed GPU memory in /sys/kernel/e404/kgsl_skip_zeroing. Slight perf gain, weaker isolation between apps.</span>
+                  </div>
+                  <button type="button" role="switch" id="sw-kgsl-zero" aria-checked="false" aria-labelledby="lbl-kgsl-zero" aria-describedby="desc-kgsl-zero" class="ios-switch">
+                    <span class="switch-knob"></span>
+                    <span class="sr-only switch-state-sr">OFF</span>
+                  </button>
+                </div>
+                <div class="row-divider adv-divider" aria-hidden="true"></div>
+                <div class="inset-row adv-row">
+                  <div class="row-copy">
+                    <span class="row-title" id="lbl-fsync" data-i18n="fsyncTitle">Kernel file_sync</span>
+                    <span class="row-sub" id="desc-fsync" data-i18n="fsyncDesc">Controls /sys/kernel/e404/file_sync. Keep on (1); turning it off risks data loss on a crash or sudden power cut.</span>
+                  </div>
+                  <button type="button" role="switch" id="sw-fsync" aria-checked="true" aria-labelledby="lbl-fsync" aria-describedby="desc-fsync" class="ios-switch">
+                    <span class="switch-knob"></span>
+                    <span class="sr-only switch-state-sr">ON</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
       </section>
 
