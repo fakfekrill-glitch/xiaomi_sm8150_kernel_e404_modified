@@ -1,45 +1,79 @@
-# E404 Custom Kernel untuk POCO X3 Pro (`vayu` / `bhima`)
+# E404 Custom Kernel untuk POCO X3 Pro (`vayu`)
 
 Bahasa: [English](../README.md) | **Bahasa Indonesia** | [Bahasa Melayu](README.ms.md) | [中文](README.zh.md) | [日本語](README.ja.md) | [Русский](README.ru.md) | [Español](README.es.md) | [Português](README.pt.md) | [Türkçe](README.tr.md) | [Tiếng Việt](README.vi.md) | [Deutsch](README.de.md) | [Français](README.fr.md)
 
-Kernel Linux `4.14.356` kustom (terbaca `4.19.404R`) untuk Qualcomm Snapdragon 860 (`SM8150-AC`). Paket ini membawa ReSukiSU / BakaSU (`v4.2.0-rc3-137-gee6f4c6d`), SuSFS `v2.4.0`, Multi-Gen LRU (MGLRU), Frame Aware Scaling (FAS), UFS 3.1 WriteBooster, TCP BBRv3 dengan `fq_codel` dan `cake`, kompresi transparan F2FS, charging 7A / 33W+ dengan perbaikan QC3.5 dan USB-PD, serta modul kontrol BakaSU WebUI `v7.7`.
+Kernel Linux `4.14.356` kustom (terbaca `4.19.404R`) untuk POCO X3 Pro (`vayu`, Qualcomm Snapdragon 860 / `SM8150-AC`). Paket ini membawa ReSukiSU / BakaSU (`v1.0.0-7-gfa2d5e6d`, kode versi `35348`), SuSFS `v2.4.0` (mendukung **BRENE `v0.0.79+`** atau `susfs4ksu-module`), Multi-Gen LRU (MGLRU), Frame Aware Scaling (FAS), UFS 3.1 WriteBooster, TCP BBRv3 dengan `fq_codel` dan `cake`, kompresi transparan F2FS, charging 7A / 33W+ dengan perbaikan QC3.5 dan USB-PD, serta modul kontrol BakaSU WebUI `v7.9`.
 
 ## Pilih file untuk di-flash
+
+Kernel ini hanya mendukung POCO X3 Pro (`vayu`). Skrip `AnyKernel3` membatasi `device.name1=vayu` dan menolak codename lain.
 
 | File | Untuk ROM | Catatan |
 |---|---|---|
 | `RE404-VAYU-ResukiSU-SuSFS-BPF.zip` | AOSP Android 15, 16, dan 17+ (teruji di crDroid 12.13 / Android 16) | Mengaktifkan `CONFIG_ANDROID_16_BPF=y` untuk `NetBpfLoad`, offload, dan tethering. |
 | `RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip` | AOSP Android 12, 13, dan 14, MIUI 12.5/13/14, serta HyperOS | Kompatibel dengan `netd` standar tanpa perubahan BPF Android 15/16+. |
-| `E404-Kernel-Module-WebUI.zip` | BakaSU / KernelSU Manager (`v7.7`) | Modul WebUI `e404_cli` mandiri dengan `service.sh` dan backend internal `/system/bin/e404`. |
+| `E404-Kernel-Module-WebUI.zip` | BakaSU / KernelSU Manager (`v7.9`) | Modul WebUI `e404_cli` mandiri dengan `service.sh` dan backend internal `/system/bin/e404`. |
 
-Kedua zip kernel sudah menyertakan modul WebUI `v7.7` di folder `tools/` dan memasangnya ke `/data/adb/modules/e404_cli` saat `/data` sudah terdekripsi ketika flash. Flash `E404-Kernel-Module-WebUI.zip` lewat BakaSU / KernelSU Manager jika `/data` terkunci di recovery atau saat hanya ingin update WebUI.
+Kedua zip kernel sudah menyertakan modul WebUI `v7.9` di folder `tools/` dan memasangnya ke `/data/adb/modules/e404_cli` saat `/data` sudah terdekripsi ketika flash. Flash `E404-Kernel-Module-WebUI.zip` lewat BakaSU / KernelSU Manager jika `/data` terkunci di recovery atau saat hanya ingin update WebUI.
 
-## Cara pasang
+## Panduan install step by step (POCO X3 Pro `vayu`)
 
-1. Masuk ke custom recovery (OrangeFox atau TWRP; dekripsi `/data` kalau ingin `e404_cli` ikut terpasang).
-2. Cadangkan partisi `boot` saat ini kalau butuh rollback cepat.
-3. Flash zip kernel yang sesuai dengan ROM kamu.
-4. Reboot ke Android dan pasang aplikasi ReSukiSU / BakaSU Manager jika belum ada.
-5. Buka tombol **WebUI** pada modul `E404 Kernel Control & WebUI` di BakaSU / KernelSU Manager. Jika belum muncul, flash `E404-Kernel-Module-WebUI.zip` (`v7.7`) di sana lalu reboot sekali.
-6. Di tab Layar, tekan **Cek sekarang** untuk melihat status SELinux, MGLRU, ZRAM, UFS WriteBooster, qdisc, FAS, DT2W, dan charging 7A.
+Persiapan awal:
+- Pastikan codename HP adalah `vayu` (cek dengan `getprop ro.product.device` atau dari recovery).
+- Bootloader sudah unlock dan custom recovery (OrangeFox atau TWRP) sudah terpasang.
+- Siapkan zip kernel sesuai ROM (`BPF` atau `NON-BPF`) serta `E404-Kernel-Module-WebUI.zip` (`v7.9`) sebagai cadangan jika `/data` terenkripsi.
+- Baterai minimal 30% dan simpan file zip di penyimpanan internal, SD card, atau USB OTG.
 
-## Panel kontrol (BakaSU WebUI `v7.7`)
+Langkah flashing:
+1. Matikan HP, lalu tahan **Volume Atas + Power** sampai masuk OrangeFox atau TWRP.
+2. Masukkan PIN atau pola jika diminta supaya partisi `/data` terdekripsi (agar `e404_cli` ikut terpasang otomatis).
+3. Buka menu **Backup**, centang **Boot** (opsional tambahkan **DTBO**), lalu geser untuk menyimpan cadangan rollback.
+4. Buka menu **Install** (atau **Files** di OrangeFox), pilih zip kernel yang cocok dengan ROM (`RE404-VAYU-ResukiSU-SuSFS-BPF.zip` untuk AOSP Android 15-17+, atau `RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip` untuk Android 12-14, MIUI, dan HyperOS).
+5. Geser untuk flash dan tunggu sampai muncul `[done] E404 Kernel R7 flash complete.`. Jangan wipe `data` atau `system`.
+6. Tekan **Reboot System**. Boot pertama bisa sedikit lebih lama dari biasanya.
+7. Pasang aplikasi BakaSU / ReSukiSU Manager terbaru jika belum ada, lalu buka tab **Modules**.
+8. Pastikan modul `E404 Kernel Control & WebUI` (`v7.9`) muncul dan tekan **WebUI**. Jika belum ada, flash `E404-Kernel-Module-WebUI.zip` di tab tersebut lalu reboot sekali.
+9. Di tab **Layar**, tekan **Cek sekarang** untuk memverifikasi SELinux, MGLRU, ZRAM, UFS WriteBooster, qdisc, FAS, DT2W, profil baterai, dan charging 7A. Tekan **Ekspor log** bila butuh file laporan di folder `Download/`.
+
+Pakai BRENE atau `susfs4ksu-module` (opsional):
+Kernel ini sudah membawa **SuSFS `v2.4.0`** bawaan sehingga cocok dengan **BRENE `v0.0.79+`** maupun **`susfs4ksu-module`**. Jangan memasang keduanya bersamaan. Untuk pindah dari `susfs4ksu-module` ke BRENE (tanpa flash ulang kernel):
+1. Hapus `susfs4ksu-module` dari BakaSU Manager, lalu reboot.
+2. Pasang zip BRENE `v0.0.79+` di BakaSU Manager, lalu reboot sekali lagi.
+
+Cara kembali ke kernel sebelumnya:
+Jika boot bermasalah atau gagal masuk sistem, buka lagi OrangeFox/TWRP, masuk **Restore**, pilih cadangan `Boot` yang dibuat tadi, lalu reboot.
+
+## Panel kontrol (BakaSU WebUI `v7.9`)
 
 Instalasi CLI Termux dan jalur fallback Termux sudah dihapus agar semua pengaturan terpusat di modul WebUI (`e404_cli`). `/data/adb/modules/e404_cli/system/bin/e404` tetap ada di dalam modul khusus sebagai backend root yang dipanggil WebUI dan `service.sh` (dengan `E404_NO_SU=1`).
 
 Ringkasan 6 tab:
-- Ringkasan: grafik live CPU, GPU, RAM, dan baterai, profil (`battery`, `balanced`, `performance`), batas frekuensi CPU (`0`/`4`/`7`) dan GPU, FAS, touch gaming Novatek, serta setelan Memori & ZRAM (`lz4`, `zstd 1.5.7`, `lzo-rle`, `swappiness`, `page-cluster`, MGLRU `min_ttl_ms`).
+- Ringkasan: grafik live CPU, GPU, RAM, dan baterai, profil (`battery`, `balanced`, `performance`), batas frekuensi CPU (`0`/`4`/`7`) dan GPU, FAS, touch gaming Novatek, serta setelan Memori & ZRAM (`lz4`, `zstd 1.5.7`, `lzo-rle`, `swappiness`, `page-cluster`, MGLRU `min_ttl_ms`) lengkap dengan rasio kompresi dan RAM fisik ZRAM dari `mm_stat`.
 - Jaringan: kontrol kongesti TCP (`bbr` / BBRv3, `bbrplus`, `westwood`, `reno`), queue discipline (`fq_codel`, `cake`, `fq`), dan pasang ulang qdisc tanpa mode pesawat.
-- Daya: Force 7A Fast Charge, batas stop charging (`50` sampai `100%`), UFS 3.1 WriteBooster, dan persistensi `/data/adb/e404_boot.conf` (default awal `performance`).
-- Layar: High Brightness Mode (HBM), Double Tap to Wake (`dt2w`), preset dan slider KCAL RGB, slider KCAL HSIC (`hue`, `saturation`, `value`, `contrast`), serta tombol **Cek sekarang**.
+- Daya: Force 7A Fast Charge, batas stop charging (`50` sampai `100%`), UFS 3.1 WriteBooster, profil baterai (`5160` / `6000` / `6500 mAh`) plus override manual `batt_capacity_mah` (`0` mengembalikan kapasitas terukur), dan persistensi `/data/adb/e404_boot.conf` (default awal `performance`).
+- Layar: High Brightness Mode (HBM), Double Tap to Wake (`dt2w`), preset dan slider KCAL RGB, slider KCAL HSIC (`hue`, `saturation`, `value`, `contrast`), tombol **Cek sekarang**, **Ekspor log**, serta panel **Pengaturan kernel lanjutan** (`kgsl_skip_zeroing`, `file_sync`) yang tertutup default.
 - Benchmark: uji throttling CPU dan GPU langsung dari WebView dengan grafik live.
 - Update: membaca catatan rilis dan commit terbaru `main-susfs` dari GitHub.
 
-Mendukung mode gelap dan terang, 12 bahasa (`en`, `id`, `ms`, `zh`, `ja`, `ru`, `es`, `pt`, `tr`, `vi`, `de`, `fr`), penguncian perintah berurutan, dan normalisasi `hbm_mode = 2`.
+Mendukung mode gelap dan terang, 12 bahasa (`en`, `id`, `ms`, `zh`, `ja`, `ru`, `es`, `pt`, `tr`, `vi`, `de`, `fr`, `245` key per bahasa), antrean perintah non-blocking, dan normalisasi `hbm_mode = 2`.
 
-## Changelog (sejak `R7-SuSFS-v2.4.0` / `c7bed59f6`)
+## Changelog
 
-Perubahan ini sudah ada di working tree dan paket `v7.7` (belum dibuat tag baru di GitHub).
+### `R7.2-SuSFS-v2.4.0` (rilis terbaru)
+
+Kernel dan packaging:
+- Submodule `KernelSU` diperbarui dari `ee6f4c6d` ke BakaSU **`v1.0.0-7-gfa2d5e6d`** (`versionCode 35348`, `4648` commit).
+- Menghapus `static` pada `inode_doinit_with_dentry` di `security/selinux/hooks.c` (baris `243` dan `1487`) agar BakaSU `v1.0.0` terkompilasi bersih di kedua varian (BPF dan Non-BPF).
+- Kompatibel dengan **BRENE `v0.0.79+`** maupun `susfs4ksu-module` di atas SuSFS `v2.4.0` bawaan kernel.
+- `AnyKernel3/anykernel.sh`, `scripts/e404`, dan seluruh README dibatasi khusus untuk `vayu`.
+
+BakaSU WebUI (`v7.8` dan `v7.9`):
+- `v7.8`: perbaikan parsing hex UFS 3.1 WriteBooster (`0x0000000A`), retry `UFS_DIR`, penanganan idle `boot_wb` dan kunci race; parsing `e404_boot.conf` zero-fork; melewati `ip`/`tc` saat tab Jaringan tersembunyi; cache `byId()`, batching `btn-mem-apply`, dan `requestAnimationFrame`.
+- `v7.9`: tambahan profil baterai (`5160`/`6000`/`6500 mAh`) dan override live `batt_capacity_mah` (`0` otomatis atau `2000-10000 mAh`), rasio kompresi dan pemakaian RAM fisik ZRAM dari `/sys/block/zram0/mm_stat`, tombol **Ekspor log** (`e404 export_diag` ke `/sdcard/Download/e404_diag_<timestamp>.txt`), serta panel tertutup **Pengaturan kernel lanjutan** (`kgsl_skip_zeroing`, `file_sync`).
+- Optimisasi responsivitas `v7.9`: sinkronisasi telemetri dipisah ke luar `cmdChain` dengan `statePatch` optimis dan `scheduleTelemetrySync(80)` (rollback instan `0ms` bila gagal), cache daftar tombol statis (`staticLists`), debounce auto-save `300ms`, transisi CSS `60-90ms`, dan `content-visibility: auto` pada riwayat Updates.
+- Kamus `i18n.js` diperbarui ke `245` key per bahasa untuk 12 bahasa dan seluruh README di `docs/` disinkronkan.
+
+### `R7.1-SuSFS-v2.4.0` (`52b322bdf`)
 
 Kernel dan defconfig (`vayu-bpf_defconfig`, `vayu_defconfig`):
 - Fallback I/O SQ lama diubah dari `cfq` ke `noop` (`CONFIG_IOSCHED_NOOP=y`, `CONFIG_DEFAULT_NOOP=y`, `select IOSCHED_NOOP` di `block/Kconfig.iosched`; `CONFIG_IOSCHED_CFQ` dan `CONFIG_CFQ_GROUP_IOSCHED` dimatikan). UFS tetap memakai `blk-mq` (`mq-deadline` dan `kyber`).
@@ -67,7 +101,7 @@ BakaSU WebUI (`v7.2` sampai `v7.7`):
 - CPU/GPU: CASS, `UCLAMP` (20 bucket), `PELT` `8 ms`, `HZ = 250`, FAS (`fas_profile = 2`), AdrenoBoost `2`, Adreno Idler default mati, `DEVFREQ_BOOST`, dan `IRQ_SBALANCE`.
 - Fast charging: `force_fast_charge = 1` (`FCC 7A`, batas thermal/daemon dibuka sambil tetap menjaga step, Class A, dan taper), QC3.5 (`10x` pulse scaling), PD PPS & Fixed PDO hingga `12V / 3A`, serta profil baterai `5160` / `6000` (default) / `6500 mAh`.
 - Jaringan: TCP BBRv3 default (`bbrplus` dan `westwood` tersedia), `fq_codel` default dengan `sch_cake` bawaan, `wakeup.c` dibiarkan stok agar notifikasi tidak tertunda.
-- Root & stealth: ReSukiSU / BakaSU in-tree dan SuSFS `v2.4.0` dengan static branch serta pembaruan hook SELinux.
+- Root & stealth: ReSukiSU / BakaSU `v1.0.0-7-gfa2d5e6d` (`35348`) in-tree dan SuSFS `v2.4.0` (kompatibel dengan **BRENE `v0.0.79+`** atau `susfs4ksu-module`).
 
 ## Catatan penting
 

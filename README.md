@@ -1,52 +1,90 @@
-# E404 Custom Kernel for POCO X3 Pro (`vayu` / `bhima`)
+# E404 Custom Kernel for POCO X3 Pro (`vayu`)
 
 Languages: **English** | [Bahasa Indonesia](docs/README.id.md) | [Bahasa Melayu](docs/README.ms.md) | [中文](docs/README.zh.md) | [日本語](docs/README.ja.md) | [Русский](docs/README.ru.md) | [Español](docs/README.es.md) | [Português](docs/README.pt.md) | [Türkçe](docs/README.tr.md) | [Tiếng Việt](docs/README.vi.md) | [Deutsch](docs/README.de.md) | [Français](docs/README.fr.md)
 
-Custom Linux `4.14.356` kernel (reporting `4.19.404R`) for the Qualcomm Snapdragon 860 (`SM8150-AC`). It ships with ReSukiSU / BakaSU (`v4.2.0-rc3-137-gee6f4c6d`), SuSFS `v2.4.0`, Multi-Gen LRU (MGLRU), Frame Aware Scaling (FAS), UFS 3.1 WriteBooster, TCP BBRv3 with `fq_codel` and `cake`, F2FS transparent compression, 7A / 33W+ charging with QC3.5 and USB-PD fixes, and the `v7.7` BakaSU WebUI control module.
+Custom Linux `4.14.356` kernel (reporting `4.19.404R`) for the POCO X3 Pro (`vayu`, Qualcomm Snapdragon 860 / `SM8150-AC`). It ships with ReSukiSU / BakaSU (`v1.0.0-7-gfa2d5e6d`, version code `35348`), built-in SuSFS `v2.4.0` (works with either **BRENE `v0.0.79+`** or `susfs4ksu-module`), Multi-Gen LRU (MGLRU), Frame Aware Scaling (FAS), UFS 3.1 WriteBooster, TCP BBRv3 with `fq_codel` and `cake`, F2FS transparent compression, 7A / 33W+ charging with QC3.5 and USB-PD fixes, and the `v7.9` BakaSU WebUI control module.
 
-![Device](https://img.shields.io/badge/Device-POCO%20X3%20Pro%20(vayu%2Fbhima)-blue)
+![Device](https://img.shields.io/badge/Device-POCO%20X3%20Pro%20(vayu)-blue)
 ![SoC](https://img.shields.io/badge/SoC-Snapdragon%20860%20(SM8150--AC)-orange)
 ![Kernel](https://img.shields.io/badge/Kernel-4.14.356%20(4.19.404R)-green)
 ![Compiler](https://img.shields.io/badge/Compiler-Neutron%20Clang%2024%20(ThinLTO)-red)
 ![Android](https://img.shields.io/badge/Android-12%20to%2017%2B%20(crDroid%2012.13)-purple)
-![Root](https://img.shields.io/badge/Root-BakaSU%20%2B%20SuSFS%20v2.4.0-red)
+![Root](https://img.shields.io/badge/Root-BakaSU%20v1.0.0%20%2B%20SuSFS%20v2.4.0%20%2F%20BRENE-red)
 
 ## Which file to flash
+
+Only POCO X3 Pro (`vayu`) is supported. `AnyKernel3` enforces `device.name1=vayu` and rejects other codenames.
 
 | File | Use it on | Notes |
 |---|---|---|
 | `RE404-VAYU-ResukiSU-SuSFS-BPF.zip` | Android 15, 16, and 17+ AOSP ROMs (verified on crDroid 12.13 / Android 16) | Enables `CONFIG_ANDROID_16_BPF=y` for `NetBpfLoad`, offload, and tethering. |
 | `RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip` | Android 12, 13, and 14 AOSP ROMs, MIUI 12.5/13/14, and HyperOS | Standard `netd` compatibility without Android 15/16+ BPF changes. |
-| `E404-Kernel-Module-WebUI.zip` | BakaSU / KernelSU Manager (`v7.7`) | Standalone `e404_cli` WebUI module with boot persistence (`service.sh`) and internal `/system/bin/e404` backend. |
+| `E404-Kernel-Module-WebUI.zip` | BakaSU / KernelSU Manager (`v7.9`) | Standalone `e404_cli` WebUI module with boot persistence (`service.sh`) and internal `/system/bin/e404` backend. |
 
-Both kernel zips already bundle the `v7.7` WebUI module under `tools/` and install it to `/data/adb/modules/e404_cli` when `/data` is decrypted during flash. Flash `E404-Kernel-Module-WebUI.zip` inside BakaSU / KernelSU Manager if `/data` was encrypted in recovery or when updating only the WebUI.
+Both kernel zips already bundle the `v7.9` WebUI module under `tools/` and install it to `/data/adb/modules/e404_cli` when `/data` is decrypted during flash. Flash `E404-Kernel-Module-WebUI.zip` inside BakaSU / KernelSU Manager if `/data` was encrypted in recovery or when updating only the WebUI.
 
-## Install steps
+## Step-by-step installation (POCO X3 Pro `vayu`)
 
-1. Boot into custom recovery (OrangeFox or TWRP recommended; decrypt `/data` if you want `e404_cli` installed during flash).
-2. Back up your current `boot` partition if you want a quick rollback.
-3. Flash the kernel zip that matches your ROM.
-4. Reboot to Android and install the ReSukiSU / BakaSU Manager app if needed.
-5. Open the **WebUI** button on `E404 Kernel Control & WebUI` inside BakaSU / KernelSU Manager. If the module is missing, flash `E404-Kernel-Module-WebUI.zip` (`v7.7`) there and reboot once.
-6. In the Display tab, tap **Run Check** to confirm SELinux, MGLRU, ZRAM, UFS WriteBooster, qdisc, FAS, DT2W, and 7A charging status.
+### Before you start
+- Confirm your phone codename is `vayu` (`getprop ro.product.device` or check in recovery).
+- Make sure the bootloader is unlocked and a custom recovery (OrangeFox or TWRP) is installed.
+- Download the matching kernel zip (`BPF` or `NON-BPF`), plus `E404-Kernel-Module-WebUI.zip` (`v7.9`) in case recovery cannot decrypt `/data`.
+- Keep at least 30% battery and copy the files to internal storage, an SD card, or USB OTG.
 
-## Control panel (BakaSU WebUI `v7.7`)
+### Flashing steps
+1. Power off the phone, then hold **Volume Up + Power** until OrangeFox or TWRP opens.
+2. Enter your lock screen PIN or pattern if prompted so `/data` decrypts (this lets the kernel zip auto-install `e404_cli`).
+3. Open **Backup**, select **Boot** (and optionally **DTBO**), and swipe to save a rollback copy.
+4. Open **Install** (or **Files** in OrangeFox) and select the zip matching your ROM (`RE404-VAYU-ResukiSU-SuSFS-BPF.zip` for Android 15-17+ AOSP, or `RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip` for Android 12-14, MIUI, and HyperOS).
+5. Swipe to flash and wait until `[done] E404 Kernel R7 flash complete.` appears. Do not wipe `data` or `system`.
+6. Tap **Reboot System**. First boot can take slightly longer than normal.
+7. Install the latest BakaSU / ReSukiSU Manager app if needed, then open the **Modules** tab.
+8. Confirm `E404 Kernel Control & WebUI` (`v7.9`) is listed and tap **WebUI**. If it is missing (for example because `/data` was encrypted during flash), tap **Install**, pick `E404-Kernel-Module-WebUI.zip`, and reboot once.
+9. In the WebUI **Display** tab, tap **Run check** to verify SELinux, MGLRU, ZRAM, UFS WriteBooster, qdisc, FAS, DT2W, battery profile, and 7A charging state. Use **Export log** to save a diagnostics file to `Download/`.
+
+### Choosing BRENE or susfs4ksu-module (optional)
+The kernel already has **SuSFS `v2.4.0`** compiled in. You can pair it with either userspace module:
+- **BRENE `v0.0.79+`** (supports SuSFS `2.2.0`, `2.3.0`, `2.4.0`, and `2.4.0+`)
+- **`susfs4ksu-module`**
+
+Do not install both modules at the same time. To switch from `susfs4ksu-module` to BRENE without re-flashing the kernel:
+1. Open BakaSU Manager, go to **Modules**, uninstall `susfs4ksu-module`, and reboot.
+2. Install the BRENE `v0.0.79+` zip in BakaSU Manager and reboot again.
+
+### Quick rollback
+If something goes wrong or a ROM update refuses to boot, return to OrangeFox or TWRP, open **Restore**, pick your backed-up `Boot` image, swipe to restore, and reboot.
+
+## Control panel (BakaSU WebUI `v7.9`)
 
 We dropped Termux CLI installation and Termux path fallbacks so every setting lives in the BakaSU / KernelSU WebUI module (`e404_cli`). `/data/adb/modules/e404_cli/system/bin/e404` stays inside the module strictly as the root backend called by the WebUI and `service.sh` (with `E404_NO_SU=1`). Kernel zips no longer copy binaries into Termux, Magisk, `/data/adb/ksu/bin`, or `/data/local/tmp`.
 
 What the 6 tabs cover:
-- Overview shows live CPU, GPU, RAM, and battery graphs, profile switching (`battery`, `balanced`, `performance`), per-cluster CPU (`0`/`4`/`7`) and GPU frequency limits, FAS, Novatek gaming touch, and Memory & ZRAM tuning (`lz4`, `zstd 1.5.7`, `lzo-rle`, `swappiness`, `page-cluster`, MGLRU `min_ttl_ms`).
+- Overview shows live CPU, GPU, RAM, and battery graphs, profile switching (`battery`, `balanced`, `performance`), per-cluster CPU (`0`/`4`/`7`) and GPU frequency limits, FAS, Novatek gaming touch, and Memory & ZRAM tuning (`lz4`, `zstd 1.5.7`, `lzo-rle`, `swappiness`, `page-cluster`, MGLRU `min_ttl_ms`) with live compression ratio and physical RAM usage from `mm_stat`.
 - Network manages TCP congestion control (`bbr` / BBRv3, `bbrplus`, `westwood`, `reno`), queue discipline (`fq_codel`, `cake`, `fq`), and interface reattachment.
-- Power controls Force 7A Fast Charge, charge stop limit (`50` to `100%`), UFS 3.1 WriteBooster, and `/data/adb/e404_boot.conf` boot persistence (fresh installs default to `performance`).
-- Display holds High Brightness Mode (HBM), Double Tap to Wake (`dt2w`), KCAL RGB presets and sliders, KCAL HSIC sliders (`hue`, `saturation`, `value`, `contrast`), and the **Run Check** diagnostics box.
+- Power controls Force 7A Fast Charge, charge stop limit (`50` to `100%`), UFS 3.1 WriteBooster, battery profile (`5160` / `6000` / `6500 mAh`) plus custom `batt_capacity_mah` override (`0` restores learned capacity), and `/data/adb/e404_boot.conf` boot persistence (fresh installs default to `performance`).
+- Display holds High Brightness Mode (HBM), Double Tap to Wake (`dt2w`), KCAL RGB presets and sliders, KCAL HSIC sliders (`hue`, `saturation`, `value`, `contrast`), **Run check**, **Export log**, and a collapsed **Advanced kernel tweaks** panel (`kgsl_skip_zeroing`, `file_sync`).
 - Benchmark runs browser-based CPU and GPU throttling checks with live charts.
 - Updates reads release notes and recent `main-susfs` commits from GitHub.
 
-The interface supports dark and light modes, 12 languages (`en`, `id`, `ms`, `zh`, `ja`, `ru`, `es`, `pt`, `tr`, `vi`, `de`, `fr`), sequential command locking, and `hbm_mode = 2` normalization so rapid taps do not bounce back.
+The interface supports dark and light modes, 12 languages (`en`, `id`, `ms`, `zh`, `ja`, `ru`, `es`, `pt`, `tr`, `vi`, `de`, `fr`, `245` keys each), sequential non-blocking command dispatch, and `hbm_mode = 2` normalization.
 
-## Changelog (since `R7-SuSFS-v2.4.0` / `c7bed59f6`)
+## Changelog
 
-These changes are in the current working tree and bundled `v7.7` builds (not yet tagged on GitHub).
+### `R7.2-SuSFS-v2.4.0` (current release)
+
+Kernel and packaging:
+- Updated the `KernelSU` submodule from `ee6f4c6d` to BakaSU **`v1.0.0-7-gfa2d5e6d`** (`versionCode 35348`, `4648` commits).
+- Removed `static` from `inode_doinit_with_dentry` in `security/selinux/hooks.c` (lines `243` and `1487`) so BakaSU `v1.0.0` compiles cleanly with zero warnings or errors on both BPF and Non-BPF defconfigs.
+- Confirmed compatibility with **BRENE `v0.0.79+`** alongside `susfs4ksu-module` on top of in-kernel SuSFS `v2.4.0`.
+- Restricted `AnyKernel3/anykernel.sh`, `scripts/e404`, and all READMEs to target `vayu` only.
+
+BakaSU WebUI (`v7.8` and `v7.9`):
+- `v7.8`: fixed UFS 3.1 WriteBooster hex parsing (`0x0000000A`), `UFS_DIR` fallback retry, `boot_wb` idle handling and race locking; replaced `sed`/`head` config reads with zero-fork POSIX shell parsing; skipped `ip`/`tc` polling when the Network tab is hidden; added `byId()` caching, `btn-mem-apply` batching, and `requestAnimationFrame` transitions.
+- `v7.9`: added Battery profile (`5160`/`6000`/`6500 mAh` boot-probe selector) and live `batt_capacity_mah` override (`0` auto or `2000-10000 mAh`), real ZRAM compression ratio and physical RAM readout from `/sys/block/zram0/mm_stat`, **Export log** diagnostics (`e404 export_diag` saving to `/sdcard/Download/e404_diag_<timestamp>.txt`), and a collapsed **Advanced kernel tweaks** panel (`kgsl_skip_zeroing`, `file_sync`) with safety warnings.
+- `v7.9` responsiveness: moved post-write telemetry sync outside `cmdChain` using optimistic `statePatch` and a single coalesced `scheduleTelemetrySync(80)` poll (instant `0ms` rollback on error), cached static button lists (`staticLists`), trimmed auto-save debounce to `300ms`, tightened CSS transitions to `60-90ms`, and applied `content-visibility: auto` on below-the-fold Updates history.
+- Updated `i18n.js` across all 12 languages (`245` keys each) and synced all 12 READMEs under `docs/`.
+
+### `R7.1-SuSFS-v2.4.0` (`52b322bdf`)
 
 Kernel and defconfigs (`vayu-bpf_defconfig`, `vayu_defconfig`):
 - Switched legacy SQ I/O fallback from `cfq` to `noop` (`CONFIG_IOSCHED_NOOP=y`, `CONFIG_DEFAULT_NOOP=y`, `select IOSCHED_NOOP` in `block/Kconfig.iosched`, disabled `CONFIG_IOSCHED_CFQ` and `CONFIG_CFQ_GROUP_IOSCHED`). UFS still runs on `blk-mq` (`mq-deadline` and `kyber`).
@@ -89,7 +127,11 @@ BakaSU WebUI (`v7.2` to `v7.7`):
 | `e404 cake [mode] [if]` | none | `on`, `off`, `fq` | Switch qdisc between `cake`, `fq_codel` (default), and `fq` |
 | `e404 fas [val]` | none | `1`, `0` | Read or toggle Frame Aware Scaling (`/sys/kernel/e404/fas`) |
 | `e404 game [val]` | none | `1`, `0` | Read or toggle Novatek gaming touch mode |
-| `e404 check` | `status` | none | Inspect SELinux, SuSFS, MGLRU, PSI, ZRAM, VM settings, UFS WriteBooster, CAKE, DT2W, FAS, GPU, and charging |
+| `e404 batt [subcmd]` | `battery` | `profile <0\|1\|2>`, `cap <0\|2000-10000>` | Read or set battery profile or live `charge_full` capacity override |
+| `e404 kgsl_zero [val]` | `kgsl` | `1`, `0` | Read or toggle `/sys/kernel/e404/kgsl_skip_zeroing` |
+| `e404 fsync [val]` | `file_sync` | `1`, `0` | Read or toggle `/sys/kernel/e404/file_sync` |
+| `e404 export_diag` | `diag` | none | Save diagnostics report (`uname -a`, check, boot config, `dmesg` tail) to `Download/` |
+| `e404 check` | `status` | none | Inspect SELinux, SuSFS, MGLRU, PSI, ZRAM, VM settings, UFS WriteBooster, CAKE, DT2W, FAS, GPU, battery, and charging |
 
 Boolean toggles (`fc`, `fas`, `game`, `hbm`, `dt2w`, `wb`) also accept `on`, `ON`, `true`, `enable` for `1` and `off`, `OFF`, `false`, `disable` for `0`.
 
@@ -109,7 +151,7 @@ Profile presets (`e404 profile`):
 
 | Item | Details |
 |---|---|
-| Devices | Xiaomi POCO X3 Pro (`vayu` global, `bhima` India) |
+| Devices | Xiaomi POCO X3 Pro (`vayu` only) |
 | SoC | Qualcomm Snapdragon 860 (`SM8150-AC`) |
 | Base | Linux `4.14.356` (`UTS_RELEASE="4.19.404R"` via `scripts/POST-GEN.sh`; `com.android.settings` shows `6.18.404R`) |
 | Toolchain | Neutron Clang `24.0.0` + Neutron LLD `24.0.0`, `CONFIG_LTO_CLANG_THIN=y` (`peter@Arch`) |
@@ -163,8 +205,9 @@ Profile presets (`e404 profile`):
 
 ### Root (ReSukiSU) and stealth (SuSFS `v2.4.0`)
 
-- Compiles ReSukiSU / BakaSU (`v4.2.0-rc3-137-gee6f4c6d`) in-tree (`CONFIG_KSU=y`, `CONFIG_KALLSYMS=y`) with `CONFIG_KSU_FEATURE_SULOG=y`, `CONFIG_KSU_FEATURE_ADBROOT=y`, and `CONFIG_KSU_LSM_SECURITY_HOOKS=y`.
+- Compiles ReSukiSU / BakaSU (`v1.0.0-7-gfa2d5e6d`, `35348`) in-tree (`CONFIG_KSU=y`, `CONFIG_KALLSYMS=y`) with `CONFIG_KSU_FEATURE_SULOG=y`, `CONFIG_KSU_FEATURE_ADBROOT=y`, and `CONFIG_KSU_LSM_SECURITY_HOOKS=y`.
 - Upgrades SuSFS from `v1.5.5` to `v2.4.0` using static branches, removes deprecated `fs/sus_su.c` and `include/linux/sus_su.h`, enables `SUS_PATH`, `SUS_PATH_LOOP`, `SUS_MOUNT` (`hide_sus_mnts_for_non_su_procs`), `SUS_KSTAT`, `SPOOF_UNAME`, `SPOOF_CMDLINE_OR_BOOTCONFIG`, `OPEN_REDIRECT`, `SUS_MAP` (including `__access_remote_vm()` checks in `mm/memory.c`), `HIDE_KSU_SUSFS_SYMBOLS`, and `CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER=y`.
+- Compatible with either **BRENE `v0.0.79+`** or `susfs4ksu-module` in userspace (use one module at a time, never both together).
 - Updates SELinux hooks (`hooks.c`, `selinuxfs.c`, `avc.c`, `ss/services.c`, `ss/status.c`) for SuSFS `v2.4.0` to stop leaking `ksu`/`ksu_file` contexts to untrusted app UIDs.
 - Keeps non-GKI 4.14 `sucompat` pointer checks and heap-allocated `fs/susfs/` buffers to avoid ThinLTO frame warnings.
 
@@ -191,10 +234,10 @@ Boot arguments (`e404_args=...`, parsed in `drivers/misc/e404_attributes.c`):
 
 ## Known behavior and notes
 
-- **Why MGLRU reports `0x0001` instead of `0x0007`:** in `include/linux/mmzone.h` and `mm/vmscan.c`, bit `0` (`0x0001`) is `LRU_GEN_CORE`, bit `1` (`0x0002`) requires `arch_has_hw_pte_young()`, and bit `2` (`0x0004`) requires `CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG`. Because this `4.14.356` arm64 backport leaves `arch_has_hw_pte_young()` as `false` and omits `CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG`, MGLRU reports `0x0001` and runs full generational reclaim through `iterate_mm_list_nowalk()` and `lru_gen_look_around()`.
-- **Cosmetic `6.18.404R` label:** `is_android_settings_task()` in `kernel/sys.c` returns `"6.18.404R"` only to UID `1000` `com.android.settings` (`Settings -> About phone`). `uname -r`, `/proc/version`, root managers, and all other apps still see `4.19.404R`.
-- **Charging heat:** QC3 bypasses kernel thermal-level throttling and JEITA Charge Pump cutoffs (`cp_qc30.c`) so charging stays active up to `100%` SOC. Hardware OVP (`12250 mV` fault, `11500 mV` alarm) and OCP (`4250 mA` fault, `3900 mA` alarm) remain active on `bq2597x` and `ln8000`, with PD warm JEITA raised to `48.0` °C (`cool` floor `5.0` °C). Watch battery temperature if gaming while charging in warm rooms.
-- **I/O scheduler:** both defconfigs run UFS on `blk-mq` (`CONFIG_SCSI_MQ_DEFAULT=y`) with legacy `CONFIG_IOSCHED_CFQ` disabled. `mq-deadline` and `kyber` stay available (`e404 profile` sets `kyber` for Balanced and Performance).
+- MGLRU reports `0x0001` instead of `0x0007` because bit `0` (`0x0001`) is `LRU_GEN_CORE`, bit `1` (`0x0002`) requires `arch_has_hw_pte_young()`, and bit `2` (`0x0004`) requires `CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG` (`include/linux/mmzone.h` and `mm/vmscan.c`). This `4.14.356` arm64 backport leaves `arch_has_hw_pte_young()` as `false` and omits `CONFIG_ARCH_HAS_NONLEAF_PMD_YOUNG`, so MGLRU runs generational reclaim through `iterate_mm_list_nowalk()` and `lru_gen_look_around()`.
+- `is_android_settings_task()` in `kernel/sys.c` returns `"6.18.404R"` only to UID `1000` `com.android.settings` (`Settings -> About phone`). `uname -r`, `/proc/version`, root managers, and all other apps still see `4.19.404R`.
+- QC3 bypasses kernel thermal-level throttling and JEITA Charge Pump cutoffs (`cp_qc30.c`) so charging stays active up to `100%` SOC. Hardware OVP (`12250 mV` fault, `11500 mV` alarm) and OCP (`4250 mA` fault, `3900 mA` alarm) remain active on `bq2597x` and `ln8000`, with PD warm JEITA raised to `48.0` °C (`cool` floor `5.0` °C). Watch battery temperature if gaming while charging in warm rooms.
+- Both defconfigs run UFS on `blk-mq` (`CONFIG_SCSI_MQ_DEFAULT=y`) with legacy `CONFIG_IOSCHED_CFQ` disabled. `mq-deadline` and `kyber` stay available (`e404 profile` sets `kyber` for Balanced and Performance).
 
 ## Proof (earlier R3 capture)
 

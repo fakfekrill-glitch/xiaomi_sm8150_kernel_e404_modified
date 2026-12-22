@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# E404 Kernel CLI System Fetch Tool for POCO X3 Pro (vayu/bhima)
+# E404 Kernel CLI System Fetch Tool for POCO X3 Pro (vayu)
 # Maintainer: Dalu Raziq Hidayatullah
 
 # ANSI Colors
@@ -155,6 +155,10 @@ show_usage() {
         "   e404 cake [on|off|fq] [if] Toggle CAKE, FQ-CoDel (default), or FQ qdisc" \
         "   e404 fas [0|1]          Show or toggle Frame Aware Scaling (FAS)" \
         "   e404 game [0|1]         Show or toggle Novatek gaming touch mode" \
+        "   e404 batt [profile|cap] Battery profile (0|1|2) or custom mAh (0|2000-10000)" \
+        "   e404 kgsl_zero [0|1]    Show or toggle KGSL skip buffer zeroing" \
+        "   e404 fsync [0|1]        Show or toggle kernel file_sync" \
+        "   e404 export_diag        Save diagnostics report to Download/" \
         "   e404 check              Show SELinux, SuSFS, MGLRU, THP, UFS WB, CAKE" \
         "   e404 -h                 Show this help" \
         ""
@@ -474,10 +478,12 @@ handle_wb() {
         _wbcu=$(read_val "$_udir/wb_cur_buf")
         _wblt=$(read_val "$_udir/wb_life_time_est")
         _pct_str=""
-        if [ -n "$_wbav" ]; then
-            _pct=$((_wbav * 10)) 2>/dev/null || _pct=""
-            [ -n "$_pct" ] && _pct_str=" (${_pct}% free)"
-        fi
+        case "$_wbav" in
+            0x*|0X*|[0-9]*)
+                _pct=$((_wbav * 10)) 2>/dev/null || _pct=""
+                [ -n "$_pct" ] && _pct_str=" (${_pct}% free)"
+                ;;
+        esac
         case "$_wbon" in
             1) _wb_s="On (1)" ;;
             0) _wb_s="Off (0)" ;;
@@ -1726,6 +1732,123 @@ handle_mem() {
     esac
 }
 
+handle_batt() {
+    _bp_node="/sys/kernel/e404/batt_profile"
+    _bc_node="/sys/kernel/e404/batt_capacity_mah"
+    case "$1" in
+        ""|status)
+            printf 'BATT: profile=%s | capacity_mah=%s\n' \
+                "$(read_val "$_bp_node" || echo N/A)" "$(read_val "$_bc_node" || echo N/A)"
+            ;;
+        profile)
+            case "$2" in
+                0|1|2) ;;
+                *) printf 'Invalid batt profile: %s (use 0=5160, 1=6000, 2=6500)\n' "$2" >&2; return 1 ;;
+            esac
+            [ -e "$_bp_node" ] || { printf 'batt_profile node missing\n' >&2; return 1; }
+            write_node "$_bp_node" "$2" "Battery Profile" || return 1
+            case "$2" in
+                0) _bp_lbl="5160mAh" ;;
+                1) _bp_lbl="6000mAh" ;;
+                2) _bp_lbl="6500mAh" ;;
+            esac
+            printf 'Battery profile set: %s (%s)\n' "$2" "$_bp_lbl"
+            ;;
+        cap|mah|capacity)
+            case "$2" in
+                ''|*[!0-9]*) printf 'Invalid capacity: %s (use 0 or 2000-10000)\n' "$2" >&2; return 1 ;;
+            esac
+            if [ "$2" -ne 0 ] && { [ "$2" -lt 2000 ] || [ "$2" -gt 10000 ]; }; then
+                printf 'Capacity out of range: %s (use 0 or 2000-10000 mAh)\n' "$2" >&2
+                return 1
+            fi
+            [ -e "$_bc_node" ] || { printf 'batt_capacity_mah node missing\n' >&2; return 1; }
+            write_node "$_bc_node" "$2" "Battery Capacity Override" || return 1
+            if [ "$2" -eq 0 ]; then
+                printf 'Battery capacity override: Auto (0)\n'
+            else
+                printf 'Battery capacity override: %s mAh\n' "$2"
+            fi
+            ;;
+        *)
+            printf 'Usage: e404 batt [status | profile <0|1|2> | cap <0|2000-10000>]\n' >&2
+            return 1
+            ;;
+    esac
+}
+
+handle_kgsl_zero() {
+    _kz_node="/sys/kernel/e404/kgsl_skip_zeroing"
+    [ -e "$_kz_node" ] || { printf 'kgsl_skip_zeroing node missing\n' >&2; return 1; }
+    if [ -z "$1" ]; then
+        printf 'KGSL skip zeroing: %s\n' "$(read_val "$_kz_node")"
+        return 0
+    fi
+    _val=$(parse_bool "$1") || {
+        printf 'Invalid value: %s (use 0 or 1)\n' "$1" >&2
+        return 1
+    }
+    write_node "$_kz_node" "$_val" "KGSL Skip Zeroing" || return 1
+    printf 'KGSL skip zeroing set: %s\n' "$_val"
+}
+
+handle_fsync() {
+    _fs_node="/sys/kernel/e404/file_sync"
+    [ -e "$_fs_node" ] || { printf 'file_sync node missing\n' >&2; return 1; }
+    if [ -z "$1" ]; then
+        printf 'file_sync: %s\n' "$(read_val "$_fs_node")"
+        return 0
+    fi
+    _val=$(parse_bool "$1") || {
+        printf 'Invalid value: %s (use 0 or 1)\n' "$1" >&2
+        return 1
+    }
+    write_node "$_fs_node" "$_val" "File Sync" || return 1
+    printf 'file_sync set: %s\n' "$_val"
+}
+
+handle_export_diag() {
+    _out_dir=""
+    for _d in /sdcard/Download /storage/emulated/0/Download /data/local/tmp; do
+        if [ -d "$_d" ] && [ -w "$_d" ]; then
+            _out_dir="$_d"
+            break
+        fi
+    done
+    [ -n "$_out_dir" ] || { printf 'No writable export directory found\n' >&2; return 1; }
+    _ts=$(date '+%Y%m%d_%H%M%S' 2>/dev/null)
+    [ -n "$_ts" ] || _ts="export"
+    _out="${_out_dir}/e404_diag_${_ts}.txt"
+    _esc=$(printf '\033')
+    {
+        printf '=== E404 Kernel Diagnostics ===\n'
+        printf 'Timestamp : %s\n' "$(date 2>/dev/null || echo unknown)"
+        printf 'Kernel    : %s\n' "$(uname -a 2>/dev/null || echo unknown)"
+        printf 'Device    : %s | Android %s\n' \
+            "$(getprop ro.product.device 2>/dev/null || echo unknown)" \
+            "$(getprop ro.build.version.release 2>/dev/null || echo unknown)"
+        printf '\n'
+        handle_check | sed "s/${_esc}\[[0-9;]*m//g"
+        printf '\n=== /data/adb/e404_boot.conf ===\n'
+        if [ -r /data/adb/e404_boot.conf ]; then
+            cat /data/adb/e404_boot.conf
+        else
+            printf '(not present or unreadable)\n'
+        fi
+        printf '\n=== dmesg (last 160 lines) ===\n'
+        if dmesg >/dev/null 2>&1; then
+            dmesg 2>/dev/null | tail -n 160
+        else
+            printf '(dmesg unavailable)\n'
+        fi
+    } > "$_out" 2>/dev/null || {
+        printf 'Failed to write diagnostics to %s\n' "$_out" >&2
+        return 1
+    }
+    chmod 0644 "$_out" 2>/dev/null || true
+    printf 'Saved diagnostics: %s\n' "$_out"
+}
+
 handle_check() {
     SE_STATE="Unknown"
     [ -r /sys/fs/selinux/enforce ] && SE_RAW=$(read_val /sys/fs/selinux/enforce) && {
@@ -1761,6 +1884,10 @@ handle_check() {
     TCP_CC=$(read_val /proc/sys/net/ipv4/tcp_congestion_control)
     DEF_QD=$(read_val /proc/sys/net/core/default_qdisc)
     CAKE_STAT=$(qdisc_is_builtin cake)
+    BATT_PROF=$(read_val /sys/kernel/e404/batt_profile)
+    BATT_CAP=$(read_val /sys/kernel/e404/batt_capacity_mah)
+    KGSL_ZERO=$(read_val /sys/kernel/e404/kgsl_skip_zeroing)
+    FSYNC_EN=$(read_val /sys/kernel/e404/file_sync)
 
     printf '%s\n' \
         "" \
@@ -1778,6 +1905,7 @@ handle_check() {
         "  ${W}Display   :${N} HBM=${HBM_VAL:-N/A} | DT2W=${DT2W_VAL:-N/A} | KCAL=${KCAL_RGB}" \
         "  ${W}CPU / GPU :${N} FAS_prof=${FAS_PROF:-N/A} | AdrenoIdler=${A_IDLER:-N/A} | ABoost=${ABOOST:-N/A}" \
         "  ${W}TurboChg  :${N} force_fast_charge=${FC_EN:-N/A} (7A/33W+) | chgstop=${CHG_LIM:-Off}" \
+        "  ${W}Batt/Adv  :${N} profile=${BATT_PROF:-N/A} cap=${BATT_CAP:-N/A}mAh | kgsl_zero=${KGSL_ZERO:-N/A} | fsync=${FSYNC_EN:-N/A}" \
         "${C} ═══════════════════════════════════════════════════════════${N}" \
         ""
 }
@@ -1808,6 +1936,10 @@ case "$1" in
     cake) handle_cake "$2" "$3" ;;
     fas) handle_fas "$2" ;;
     game) handle_game "$2" ;;
+    batt|battery) shift; handle_batt "$@" ;;
+    kgsl_zero|kgsl) handle_kgsl_zero "$2" ;;
+    fsync|file_sync) handle_fsync "$2" ;;
+    export_diag|diag) handle_export_diag ;;
     check|status) handle_check ;;
     __chgloop) run_chgloop ;;
     -h|--help|help) show_usage ;;

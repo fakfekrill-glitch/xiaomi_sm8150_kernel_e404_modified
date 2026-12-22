@@ -52,6 +52,10 @@ P_CPU7_MIN=""
 P_CPU7_MAX=""
 P_GPU_MIN=""
 P_GPU_MAX=""
+P_BATT_PROFILE=""
+P_BATT_CAP_MAH=""
+P_KGSL_ZERO=""
+P_FILE_SYNC=""
 
 while IFS='=' read -r _k _v || [ -n "$_k" ]; do
     case "$_k" in
@@ -80,6 +84,10 @@ while IFS='=' read -r _k _v || [ -n "$_k" ]; do
         CPU7_MAX) P_CPU7_MAX="$_v" ;;
         GPU_MIN) P_GPU_MIN="$_v" ;;
         GPU_MAX) P_GPU_MAX="$_v" ;;
+        BATT_PROFILE) P_BATT_PROFILE="$_v" ;;
+        BATT_CAP_MAH) P_BATT_CAP_MAH="$_v" ;;
+        KGSL_SKIP_ZERO) P_KGSL_ZERO="$_v" ;;
+        FILE_SYNC) P_FILE_SYNC="$_v" ;;
     esac
 done < "$CONF"
 
@@ -201,3 +209,26 @@ if [ -n "$P_KCAL" ]; then
         /system/bin/sh "$E404_BIN" kcal "$1" "$2" "$3" >/dev/null 2>&1 || true
     fi
 fi
+
+# Apply battery and advanced overrides after profile so saved values win.
+case "$P_BATT_PROFILE" in
+    0|1|2) /system/bin/sh "$E404_BIN" batt profile "$P_BATT_PROFILE" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_BATT_CAP_MAH" in
+    0) /system/bin/sh "$E404_BIN" batt cap 0 >/dev/null 2>&1 || true ;;
+    ''|*[!0-9]*) ;;
+    *)
+        if [ "$P_BATT_CAP_MAH" -ge 2000 ] && [ "$P_BATT_CAP_MAH" -le 10000 ]; then
+            /system/bin/sh "$E404_BIN" batt cap "$P_BATT_CAP_MAH" >/dev/null 2>&1 || true
+        fi
+        ;;
+esac
+
+case "$P_KGSL_ZERO" in
+    0|1) /system/bin/sh "$E404_BIN" kgsl_zero "$P_KGSL_ZERO" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_FILE_SYNC" in
+    0|1) /system/bin/sh "$E404_BIN" fsync "$P_FILE_SYNC" >/dev/null 2>&1 || true ;;
+esac

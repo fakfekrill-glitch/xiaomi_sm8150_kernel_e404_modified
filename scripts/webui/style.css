@@ -364,7 +364,7 @@ input[type="range"] {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  transition: transform 75ms var(--spring-snap), background-color 100ms var(--spring-fast), border-color 100ms ease;
+  transition: transform 60ms var(--spring-snap), background-color 85ms var(--spring-fast), border-color 85ms ease;
 }
 
 .chrome-select {
@@ -454,7 +454,7 @@ input[type="range"] {
   align-items: center;
   justify-content: center;
   gap: 5px;
-  transition: transform 75ms var(--spring-snap), background-color 110ms var(--spring-fast), color 110ms var(--spring-fast), border-color 110ms ease;
+  transition: transform 60ms var(--spring-snap), background-color 90ms var(--spring-fast), color 90ms var(--spring-fast), border-color 85ms ease;
 }
 
 .tab-update-dot {
@@ -553,7 +553,7 @@ input[type="range"] {
 }
 
 .panel-stack.panel-animate {
-  animation: panelSnapIn 110ms var(--spring-snap) forwards;
+  animation: panelSnapIn 90ms var(--spring-snap) forwards;
 }
 
 .section-wrap {
@@ -932,7 +932,7 @@ input[type="range"] {
   font-size: 0.84rem;
   font-weight: 600;
   padding: 0 10px;
-  transition: transform 75ms var(--spring-snap), background-color 100ms var(--spring-fast), color 100ms var(--spring-fast);
+  transition: transform 60ms var(--spring-snap), background-color 85ms var(--spring-fast), color 85ms var(--spring-fast);
 }
 
 .seg-choice[aria-pressed="true"] {
@@ -971,7 +971,7 @@ input[type="range"] {
   font-size: 0.84rem;
   font-weight: 600;
   padding: 0 12px;
-  transition: transform 75ms var(--spring-snap), background-color 95ms var(--spring-fast), color 95ms var(--spring-fast), border-color 95ms ease;
+  transition: transform 60ms var(--spring-snap), background-color 80ms var(--spring-fast), color 80ms var(--spring-fast), border-color 80ms ease;
 }
 
 .pill-btn[aria-pressed="true"] {
@@ -1001,7 +1001,7 @@ input[type="range"] {
   border-radius: 999px;
   background: var(--switch-off-bg);
   border: 1.5px solid var(--switch-off-border);
-  transition: background-color 105ms var(--spring-snap), border-color 105ms var(--spring-snap);
+  transition: background-color 85ms var(--spring-snap), border-color 85ms var(--spring-snap);
 }
 
 .switch-knob {
@@ -1012,7 +1012,7 @@ input[type="range"] {
   border-radius: 50%;
   background: var(--switch-knob-off);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
-  transition: transform 95ms var(--spring-snap), background-color 95ms ease;
+  transition: transform 80ms var(--spring-snap), background-color 80ms ease;
 }
 
 .ios-switch[aria-checked="true"]::before {
@@ -1036,7 +1036,7 @@ input[type="range"] {
   line-height: 1.25;
   background: var(--group-well);
   color: var(--text-main);
-  transition: transform 75ms var(--spring-snap), background-color 95ms var(--spring-fast), border-color 95ms ease;
+  transition: transform 60ms var(--spring-snap), background-color 80ms var(--spring-fast), border-color 80ms ease;
 }
 
 .ios-btn-primary {
@@ -1328,6 +1328,101 @@ input[type="range"] {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+
+#upd-commits-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
+.header-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.zram-stat-line {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: var(--radius-control);
+  background: var(--group-well);
+  border: 1px solid var(--divider);
+  font-size: 0.71rem;
+  letter-spacing: -0.01em;
+  color: var(--text-muted);
+}
+
+.batt-cap-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.batt-cap-row > .rgb-label {
+  white-space: nowrap;
+}
+
+.num-input {
+  flex: 1 1 120px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--control-border);
+  background: var(--group-well);
+  color: var(--text-main);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.adv-accordion > summary {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.adv-accordion > summary > .adv-badge {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.adv-accordion > summary::after {
+  content: "+";
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  color: var(--text-muted);
+  flex-shrink: 0;
+  width: 16px;
+  text-align: center;
+}
+
+.adv-accordion[open] > summary::after {
+  content: "-";
+}
+
+.adv-warn-note {
+  margin: 0;
+  padding: 9px 11px;
+  border-radius: var(--radius-control);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 0.77rem;
+  font-weight: 600;
+}
+
+.adv-switch-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.adv-row {
+  padding: 10px 0;
+}
+
+.adv-divider {
+  margin: 0;
 }
 
 .release-accordion {
