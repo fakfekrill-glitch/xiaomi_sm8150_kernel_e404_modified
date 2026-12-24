@@ -35,7 +35,7 @@
 - Отключает только отсутствующие в ядре элементы (например, `ZRAM Recomp` и `F2FS ATGC` на `R7.x`), оставляя остальные рабочими.
 - Меняет метку в шапке (`<R8` / `R8`) и предупреждает о несоответствии версий во вкладке Updates.
 
-Доступны 6 вкладок: Overview, Network, Power (профиль батареи по умолчанию `5160 mAh`, I/O, F2FS ATGC, пауза зарядки, резервная копия конфига), Display (HBM, DT2W, вибрация `vmax_mv`, KCAL, проверки, экспорт лога, расширенные настройки), Benchmark и Updates (статический `update.json` + резервный GitHub API). Поддерживаются 12 языков (`285` ключей).
+Доступны 6 вкладок: Overview, Network, Power (профиль батареи по умолчанию `5160 mAh`, I/O, F2FS ATGC, пауза зарядки, резервная копия конфига), Display (HBM, DT2W, вибрация `vmax_mv`, KCAL, проверки, экспорт лога, расширенные настройки), Benchmark и Updates (статический `update.json` + резервный GitHub API). В `v8.0` добавлены скругленная шапка с баннером (`scripts/webui/banner.jpg`, `1120x630`), сетка быстрых действий 2x2, нижняя стеклянная навигация (`2` поверхности `backdrop-filter`), темная угольно-сакуровая и светлая розовая темы, а также укороченные подписи для 12 языков (`285` ключей).
 
 ## Изменения (`R8.0-SuSFS-v2.4.0`)
 
@@ -43,7 +43,8 @@
 - Профиль батареи по умолчанию изменен на `0` (`5160 mAh`), добавлено ограничение `soc_scale_msoc` до `100%` в `qpnp-fg-gen4.c`.
 - Исправлены вызов `susfs_add_sus_type()` в ветке `flex_array` файла `KernelSU/kernel/selinux/sepolicy.c` и перехват `handle_selinux_setprocattr()` в `security/selinux/hooks.c`; оба контекста `ksu` и `ksu_file` отклоняются в `app_zygote`.
 - Блокировщик wakelock не добавляется, чтобы не задерживать уведомления.
-- ASCII-баннеры в `compile.sh`, `AnyKernel3/banner`, `scripts/e404` и `README.md` очищены до `E404` без меток `R6`/`R7`/`R8`.
+- ASCII-баннеры прошивки и CLI (`compile.sh`, `AnyKernel3/banner`, `AnyKernel3/anykernel.sh`, `scripts/e404`) очищены до `E404` без меток `R6`/`R7`/`R8`; вверху всех README используется графика `media/e404_banner.jpg` (`1600x900`).
+- Обновлен дизайн WebUI `v8.0`: шапка-баннер, нижняя панель навигации, сетка 2x2, вертикальная лента коммитов, `page-cluster` в 4 столбца, укороченные метки на 12 языках и оптимизация плавности (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` и workflow GitHub Actions обновлены.
 
 Полный список изменений, команд и инструкция сборки находятся в [README.md](../README.md).

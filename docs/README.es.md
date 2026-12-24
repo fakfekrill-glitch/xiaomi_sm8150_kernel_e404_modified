@@ -35,7 +35,7 @@ Ambos ZIP incluyen la WebUI `v8.0` en `tools/`. Flashea `E404-Kernel-Module-WebU
 - Desactiva solo los controles que faltan en ese kernel (por ejemplo `ZRAM Recomp` y `F2FS ATGC` en `R7.x`).
 - Ajusta la etiqueta del encabezado (`<R8` / `R8`) e informa del desfase de versión en Updates.
 
-Incluye 6 pestañas (Overview, Network, Power con perfil `5160 mAh` por defecto, Display con vibración `vmax_mv` y opciones avanzadas, Benchmark y Updates con `update.json` estático + respaldo de API de GitHub) y 12 idiomas (`285` claves).
+Incluye 6 pestañas (Overview, Network, Power con perfil `5160 mAh` por defecto, Display con vibración `vmax_mv` y opciones avanzadas, Benchmark y Updates con `update.json` estático + respaldo de API de GitHub). La `v8.0` estrena cabecera redondeada con banner (`scripts/webui/banner.jpg`, `1120x630`), cuadrícula rápida 2x2, barra inferior liquid-glass (`2` superficies `backdrop-filter`), tema oscuro carbón-sakura y claro rosa alabastro, y etiquetas cortas en 12 idiomas (`285` claves).
 
 ## Novedades (`R8.0-SuSFS-v2.4.0`)
 
@@ -43,7 +43,8 @@ Incluye 6 pestañas (Overview, Network, Power con perfil `5160 mAh` por defecto,
 - Perfil de batería predeterminado en `0` (`5160 mAh`) y límite `soc_scale_msoc` al `100%` en `qpnp-fg-gen4.c`.
 - Corrección de `susfs_add_sus_type()` en la rama `flex_array` de `KernelSU/kernel/selinux/sepolicy.c` y cobertura total de `handle_selinux_setprocattr()` en `security/selinux/hooks.c`; `ksu` y `ksu_file` quedan rechazados desde `app_zygote`.
 - Sin bloqueador de wakelocks para evitar retrasos en notificaciones.
-- Banners ASCII limpios con solo `E404`, sin etiquetas `R6`/`R7`/`R8`.
+- Banners ASCII de flasheo y CLI limpios con solo `E404` (sin `R6`/`R7`/`R8`); los README usan la imagen `media/e404_banner.jpg` (`1600x900`).
+- Rediseño de WebUI `v8.0` con hero de banner, barra inferior liquid-glass, acciones 2x2, temas carbón-sakura y rosa alabastro, línea temporal de commits, fila `page-cluster` de 4 columnas, etiquetas cortas en 12 idiomas y reducción de tirones (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` y flujo CI de GitHub Actions actualizados.
 
 Consulta [README.md](../README.md) para el historial completo, comandos, sysfs y compilación.

@@ -35,7 +35,7 @@ Her iki çekirdek ZIP dosyası WebUI `v8.0` modülünü `tools/` altında barın
 - Yalnızca eksik kontroller devre dışı bırakılır (örneğin `R7.x` üzerinde `ZRAM Recomp` ve `F2FS ATGC`).
 - Başlık etiketi (`<R8` / `R8`) güncellenir ve Updates sekmesinde sürüm uyumsuzluğu bildirilir.
 
-6 sekme; Overview, Network, Power (varsayılan `5160 mAh` pil profili, I/O, F2FS ATGC, şarj duraklatma, yedekleme/geri yükleme), Display (HBM, DT2W, titreşim `vmax_mv`, KCAL, tanılama, gelişmiş ayarlar), Benchmark ve Updates (statik `update.json` + GitHub API yedeği) bölümlerini kapsar. 12 dil (`285` anahtar).
+6 sekme; Overview, Network, Power (varsayılan `5160 mAh` pil profili, I/O, F2FS ATGC, şarj duraklatma, yedekleme/geri yükleme), Display (HBM, DT2W, titreşim `vmax_mv`, KCAL, tanılama, gelişmiş ayarlar), Benchmark ve Updates (statik `update.json` + GitHub API yedeği) bölümlerini kapsar. `v8.0`; bannerlı yuvarlatılmış üst alan (`scripts/webui/banner.jpg`, `1120x630`), 2x2 hızlı işlem ızgarası, altta sabit liquid-glass gezinme çubuğu (`2` `backdrop-filter` yüzeyi), sıcak kömür-sakura koyu / gül alabaster açık temalar ve 12 dilde kısa etiketlerle (`285` anahtar) gelir.
 
 ## Yenilikler (`R8.0-SuSFS-v2.4.0`)
 
@@ -43,7 +43,8 @@ Her iki çekirdek ZIP dosyası WebUI `v8.0` modülünü `tools/` altında barın
 - Varsayılan pil profili `0` (`5160 mAh`) yapıldı ve `qpnp-fg-gen4.c` içinde `soc_scale_msoc` `%100` ile sınırlandı.
 - `KernelSU/kernel/selinux/sepolicy.c` içindeki `flex_array` dalına `susfs_add_sus_type()` eklendi ve `security/selinux/hooks.c` içindeki `handle_selinux_setprocattr()` tüm `attr` yazmalarını kapsayacak şekilde güncellendi; `ksu` ve `ksu_file` bağlamları `app_zygote` tarafından reddediliyor.
 - Bildirim gecikmesini önlemek için wakelock engelleyici eklenmedi.
-- ASCII afişleri `R6`/`R7`/`R8` etiketi olmadan yalnızca `E404` gösterecek şekilde sadeleştirildi.
+- Flaşlama ve CLI ASCII afişleri `R6`/`R7`/`R8` etiketi olmadan yalnızca `E404` olarak sadeleştirildi; README üstünde `media/e404_banner.jpg` (`1600x900`) bannerı kullanılıyor.
+- WebUI `v8.0` yenilendi: bannerlı üst alan, alt liquid-glass çubuk, 2x2 işlemler, sakura koyu / gül açık temalar, dikey commit zaman çizelgesi, 4 sütunlu `page-cluster`, 12 dilde kısa etiketler ve takılma azaltma (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` ve GitHub Actions CI güncellendi.
 
 Tam geçmiş, komutlar, sysfs ve derleme talimatları için [README.md](../README.md) dosyasına bakın.

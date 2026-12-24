@@ -36,7 +36,7 @@ Kedua-dua zip kernel membawa modul WebUI `v8.0` dalam `tools/`. Flash `E404-Kern
 - Menyahaktifkan hanya kawalan yang tiada pada kernel semasa (contohnya `ZRAM Recomp` dan `F2FS ATGC` pada `R7.x`).
 - Menukar tag tajuk (`<R8` / `R8`) dan memaparkan nota ketidakserasian dalam tab Updates.
 
-6 tab merangkumi Overview (CPU/GPU/RAM/bateri, profil, clock, FAS, ZRAM multi-comp), Network (BBRv3, `fq_codel`/`cake`/`fq`), Power (7A, pause charging, had cas, WriteBooster, I/O, F2FS ATGC, profil bateri lalai `5160 mAh`, sandaran/pulih config), Display (HBM, DT2W, getaran `vmax_mv`, KCAL, Run check, Export log, tetapan lanjutan), Benchmark, dan Updates (`update.json` statik + sandaran API GitHub). 12 bahasa (`285` kunci setiap bahasa).
+6 tab merangkumi Overview (CPU/GPU/RAM/bateri, profil, clock, FAS, ZRAM multi-comp), Network (BBRv3, `fq_codel`/`cake`/`fq`), Power (7A, pause charging, had cas, WriteBooster, I/O, F2FS ATGC, profil bateri lalai `5160 mAh`, sandaran/pulih config), Display (HBM, DT2W, getaran `vmax_mv`, KCAL, Run check, Export log, tetapan lanjutan), Benchmark, dan Updates (`update.json` statik + sandaran API GitHub). Antara muka `v8.0` menggunakan hero banner melengkung (`scripts/webui/banner.jpg`, `1120x630`), grid tindakan pantas 2x2, bar navigasi bawah liquid-glass (`2` permukaan `backdrop-filter`), tema gelap arang hangat dengan aksen magenta sakura dan tema terang rose-alabaster, serta label ringkas dalam 12 bahasa (`285` kunci setiap bahasa).
 
 ## Perubahan utama (`R8.0-SuSFS-v2.4.0`)
 
@@ -44,7 +44,8 @@ Kedua-dua zip kernel membawa modul WebUI `v8.0` dalam `tools/`. Flash `E404-Kern
 - Profil bateri lalai ditetapkan ke `0` (`5160 mAh`) dan had `soc_scale_msoc` `100%` dalam `qpnp-fg-gen4.c`.
 - Pembaikan `susfs_add_sus_type()` dalam `KernelSU/kernel/selinux/sepolicy.c` dan laluan `handle_selinux_setprocattr()` dalam `security/selinux/hooks.c`; kedua-dua konteks `ksu` dan `ksu_file` ditolak pada `app_zygote`.
 - Tiada wakelock blocker supaya notifikasi tidak lewat.
-- Banner ASCII dibersihkan kepada `E404` sahaja tanpa label `R6`/`R7`/`R8`.
+- Banner ASCII flash dan CLI dibersihkan kepada `E404` sahaja tanpa label `R6`/`R7`/`R8`; bahagian atas README menggunakan banner grafik `media/e404_banner.jpg` (`1600x900`).
+- WebUI `v8.0` direka semula dengan hero banner (`scripts/webui/banner.jpg`), bar navigasi bawah liquid-glass, grid 2x2, tema gelap magenta sakura / terang rose-alabaster, timeline commit menegak, baris `page-cluster` 4 lajur, label ringkas 12 bahasa, serta pengurangan stutter (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` menambah `bgblock`, `io`, `vib`, `fastune`, `pausechg`, `zram_recomp`, `f2fs_atgc`, backup/restore, pengesanan kernel lama, dan CI GitHub Actions.
 
 Rujuk [README.md](../README.md) untuk sejarah penuh, arahan backend, jadual `sysfs`, dan panduan binaan.

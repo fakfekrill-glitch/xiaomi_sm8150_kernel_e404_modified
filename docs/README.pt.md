@@ -35,7 +35,7 @@ Ambos os ZIPs incluem a WebUI `v8.0` em `tools/`. Instale `E404-Kernel-Module-We
 - Desativa apenas os controles ausentes (por exemplo `ZRAM Recomp` e `F2FS ATGC` no `R7.x`).
 - Ajusta a marca no topo (`<R8` / `R8`) e sinaliza a diferença de versão em Updates.
 
-6 abas cobrem Overview, Network, Power (perfil padrão `5160 mAh`, I/O, F2FS ATGC, pausa de carga, backup/restore), Display (HBM, DT2W, vibração `vmax_mv`, KCAL, diagnósticos e ajustes avançados), Benchmark e Updates (`update.json` estático + fallback API GitHub). 12 idiomas (`285` chaves).
+6 abas cobrem Overview, Network, Power (perfil padrão `5160 mAh`, I/O, F2FS ATGC, pausa de carga, backup/restore), Display (HBM, DT2W, vibração `vmax_mv`, KCAL, diagnósticos e ajustes avançados), Benchmark e Updates (`update.json` estático + fallback API GitHub). A `v8.0` traz cabeçalho arredondado com banner (`scripts/webui/banner.jpg`, `1120x630`), grade rápida 2x2, barra inferior liquid-glass (`2` superfícies `backdrop-filter`), temas escuro carvão-sakura e claro rosa alabastro, e rótulos curtos em 12 idiomas (`285` chaves).
 
 ## Novidades (`R8.0-SuSFS-v2.4.0`)
 
@@ -43,7 +43,8 @@ Ambos os ZIPs incluem a WebUI `v8.0` em `tools/`. Instale `E404-Kernel-Module-We
 - Perfil padrão da bateria alterado para `0` (`5160 mAh`) e limite de `soc_scale_msoc` em `100%` no `qpnp-fg-gen4.c`.
 - Correção de `susfs_add_sus_type()` no ramo `flex_array` de `KernelSU/kernel/selinux/sepolicy.c` e rota completa em `handle_selinux_setprocattr()` (`security/selinux/hooks.c`); `ksu` e `ksu_file` são rejeitados pelo `app_zygote`.
 - Sem bloqueador de wakelock para evitar atrasos em notificações.
-- Banners ASCII limpos mostrando apenas `E404`, sem rótulos `R6`/`R7`/`R8`.
+- Banners ASCII de flash e CLI limpos mostrando apenas `E404` (sem `R6`/`R7`/`R8`); os READMEs exibem `media/e404_banner.jpg` (`1600x900`).
+- Redesign da WebUI `v8.0` com hero de banner, barra inferior liquid-glass, grade 2x2, temas carvão-sakura e rosa alabastro, linha do tempo de commits, `page-cluster` em 4 colunas, rótulos curtos em 12 idiomas e otimizações contra travamentos (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` e workflow de CI atualizados.
 
 Veja [README.md](../README.md) para histórico completo, comandos, sysfs e compilação.

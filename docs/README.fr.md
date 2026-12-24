@@ -35,7 +35,7 @@ Les deux ZIPs noyau embarquent WebUI `v8.0` dans `tools/`. Flashez `E404-Kernel-
 - Désactive uniquement les contrôles absents (par exemple `ZRAM Recomp` et `F2FS ATGC` sous `R7.x`).
 - Adapte l'étiquette d'en-tête (`<R8` / `R8`) et signale l'écart de version dans Updates.
 
-6 onglets couvrent Overview, Network, Power (profil batterie `5160 mAh` par défaut, I/O, F2FS ATGC, pause de charge, sauvegarde/restauration), Display (HBM, DT2W, vibration `vmax_mv`, KCAL, diagnostics, réglages avancés), Benchmark et Updates (`update.json` statique + secours API GitHub). 12 langues (`285` clés).
+6 onglets couvrent Overview, Network, Power (profil batterie `5160 mAh` par défaut, I/O, F2FS ATGC, pause de charge, sauvegarde/restauration), Display (HBM, DT2W, vibration `vmax_mv`, KCAL, diagnostics, réglages avancés), Benchmark et Updates (`update.json` statique + secours API GitHub). La `v8.0` adopte un en-tête arrondi avec bannière (`scripts/webui/banner.jpg`, `1120x630`), une grille rapide 2x2, une barre inférieure liquid-glass (`2` surfaces `backdrop-filter`), des thèmes sombre charbon-sakura et clair rose albâtre, ainsi que des libellés courts en 12 langues (`285` clés).
 
 ## Nouveautés (`R8.0-SuSFS-v2.4.0`)
 
@@ -43,7 +43,8 @@ Les deux ZIPs noyau embarquent WebUI `v8.0` dans `tools/`. Flashez `E404-Kernel-
 - Profil batterie par défaut réglé sur `0` (`5160 mAh`) et `soc_scale_msoc` plafonné à `100%` dans `qpnp-fg-gen4.c`.
 - Correction de `susfs_add_sus_type()` dans la branche `flex_array` de `KernelSU/kernel/selinux/sepolicy.c` et redirection complète de `handle_selinux_setprocattr()` dans `security/selinux/hooks.c` ; `ksu` et `ksu_file` sont rejetés par `app_zygote`.
 - Aucun bloqueur de wakelock afin d'éviter les retards de notifications.
-- Bannières ASCII nettoyées pour afficher uniquement `E404` sans mention `R6`/`R7`/`R8`.
+- Bannières ASCII de flash et CLI nettoyées pour afficher uniquement `E404` sans `R6`/`R7`/`R8` ; les README affichent `media/e404_banner.jpg` (`1600x900`).
+- Refonte WebUI `v8.0` avec bannière en haut, barre inférieure liquid-glass, grille 2x2, thèmes charbon-sakura et rose albâtre, chronologie de commits verticale, `page-cluster` sur 4 colonnes, libellés courts en 12 langues et optimisations anti-saccades (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` et workflow GitHub Actions mis à jour.
 
 Historique complet, commandes internes, `sysfs` et compilation dans [README.md](../README.md).

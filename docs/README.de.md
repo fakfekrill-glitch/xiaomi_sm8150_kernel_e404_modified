@@ -35,7 +35,7 @@ Beide Kernel-ZIPs enthalten WebUI `v8.0` unter `tools/`. Bei verschlüsseltem `/
 - Deaktiviert nur nicht vorhandene Regler (etwa `ZRAM Recomp` und `F2FS ATGC` unter `R7.x`).
 - Passt das Header-Label an (`<R8` / `R8`) und meldet die Abweichung im Updates-Tab.
 
-6 Tabs decken Overview, Network, Power (Standardprofil `5160 mAh`, I/O, F2FS ATGC, Ladepause, Backup/Restore), Display (HBM, DT2W, Vibration `vmax_mv`, KCAL, Diagnose, erweiterte Optionen), Benchmark und Updates (statisches `update.json` + GitHub-API-Fallback) ab. 12 Sprachen (`285` Schlüssel).
+6 Tabs decken Overview, Network, Power (Standardprofil `5160 mAh`, I/O, F2FS ATGC, Ladepause, Backup/Restore), Display (HBM, DT2W, Vibration `vmax_mv`, KCAL, Diagnose, erweiterte Optionen), Benchmark und Updates (statisches `update.json` + GitHub-API-Fallback) ab. `v8.0` nutzt einen abgerundeten Banner-Header (`scripts/webui/banner.jpg`, `1120x630`), ein 2x2-Schnellzugriffsraster, eine untere Liquid-Glass-Leiste (`2` `backdrop-filter`-Flächen), dunkles Anthrazit-Sakura und helles Rosé-Alabaster sowie gekürzte Beschriftungen in 12 Sprachen (`285` Schlüssel).
 
 ## Änderungen (`R8.0-SuSFS-v2.4.0`)
 
@@ -43,7 +43,8 @@ Beide Kernel-ZIPs enthalten WebUI `v8.0` unter `tools/`. Bei verschlüsseltem `/
 - Standard-Akkuprofil auf `0` (`5160 mAh`) geändert und `soc_scale_msoc` in `qpnp-fg-gen4.c` auf `100%` begrenzt.
 - Fehlenden `susfs_add_sus_type()`-Aufruf im `flex_array`-Zweig von `KernelSU/kernel/selinux/sepolicy.c` ergänzt und `handle_selinux_setprocattr()` in `security/selinux/hooks.c` auf alle `attr`-Zugriffe erweitert; `ksu` und `ksu_file` werden von `app_zygote` abgewiesen.
 - Kein Wakelock-Blocker, damit Benachrichtigungen pünktlich ankommen.
-- ASCII-Banner auf reines `E404` ohne `R6`/`R7`/`R8` bereinigt.
+- ASCII-Banner für Flashing und CLI auf reines `E404` ohne `R6`/`R7`/`R8` bereinigt; alle READMEs zeigen oben `media/e404_banner.jpg` (`1600x900`).
+- WebUI `v8.0` neu gestaltet mit Banner-Header, unterer Liquid-Glass-Navigation, 2x2-Aktionen, Sakura-Dunkel / Rosé-Hell-Themes, vertikaler Commit-Zeitleiste, 4-spaltigem `page-cluster`, kurzen Labels in 12 Sprachen und Ruckel-Optimierungen (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` und GitHub-Actions-Workflow aktualisiert.
 
 Vollständiges Changelog, Backend-Befehle, `sysfs` und Bauanleitung stehen in [README.md](../README.md).

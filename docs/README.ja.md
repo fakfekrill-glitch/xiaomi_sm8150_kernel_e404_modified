@@ -35,7 +35,7 @@ POCO X3 Pro（`vayu`、Snapdragon 860 / `SM8150-AC`）向け Linux `4.14.356` �
 - 欠けている項目の操作のみ無効化し（例: `R7.x` の `ZRAM Recomp` と `F2FS ATGC`）、既存の機能はそのまま使えます。
 - ヘッダータグ（`<R8` / `R8`）を切り替え、Updates タブでバージョン不一致を通知します。
 
-6 タブ構成で、概要、ネットワーク、電源（初期値 `5160 mAh`、I/O、F2FS ATGC、充電一時停止、設定バックアップ/復元）、表示（HBM、DT2W、振動 `vmax_mv`、KCAL、診断、高度な設定）、ベンチマーク、更新（静的 `update.json` + GitHub API フォールバック）を扱います。12 言語（各 `285` キー）対応。
+6 タブ構成で、概要、ネットワーク、電源（初期値 `5160 mAh`、I/O、F2FS ATGC、充電一時停止、設定バックアップ/復元）、表示（HBM、DT2W、振動 `vmax_mv`、KCAL、診断、高度な設定）、ベンチマーク、更新（静的 `update.json` + GitHub API フォールバック）を扱います。`v8.0` はバナー背景の角丸ヒーロー（`scripts/webui/banner.jpg`、`1120x630`）、2x2 クイック操作、下部リキッドグラスナビ（`backdrop-filter` 合計 `2` 箇所）、チャコール+サクラマゼンタ暗色/ローズアラバスター明色テーマ、12 言語（各 `285` キー）の短縮ラベルを採用しています。
 
 ## 更新内容（`R8.0-SuSFS-v2.4.0`）
 
@@ -43,7 +43,8 @@ POCO X3 Pro（`vayu`、Snapdragon 860 / `SM8150-AC`）向け Linux `4.14.356` �
 - 電池プロファイル既定値を `0`（`5160 mAh`）へ修正し、`qpnp-fg-gen4.c` の SOC 表示上限を `100%` に制限。
 - `KernelSU/kernel/selinux/sepolicy.c` の `flex_array` 分岐に `susfs_add_sus_type()` を追加し、`security/selinux/hooks.c` の `handle_selinux_setprocattr()` で全 `attr` 書き込みを保護。Duck Detector 上で `ksu` と `ksu_file` が `app_zygote` により拒否されることを確認。
 - 通知遅延を防ぐため wakelock blocker は未導入。
-- `compile.sh`、`AnyKernel3/banner`、`scripts/e404`、`README.md` の ASCII バナーを `E404` のみに統一。
+- `compile.sh`、`AnyKernel3/banner`、`AnyKernel3/anykernel.sh`、`scripts/e404` の ASCII バナーを `E404` のみに統一し、全 README 上部を `media/e404_banner.jpg`（`1600x900`）に差し替え。
+- WebUI `v8.0` の UI を刷新（バナーヒーロー、下部グラスナビ、2x2 操作、サクラマゼンタ暗色/ローズ明色、縦タイムライン、`page-cluster` 4 列、12 言語短縮ラベル）し、描画負荷を削減（`blur(8px) saturate(135%)`、`translate3d`、`contain: layout paint style`、`chartCache`、`lastCompatKey`）。
 - WebUI `v8.0` と GitHub Actions ビルド設定を追加。
 
 詳細履歴・sysfs・ビルド方法は [README.md](../README.md) を参照してください。

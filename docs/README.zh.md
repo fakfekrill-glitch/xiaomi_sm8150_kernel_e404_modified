@@ -35,7 +35,7 @@
 - 仅禁用缺失的控件（如 `R7.x` 上禁用 `ZRAM Recomp` 和 `F2FS ATGC`），现有功能保持可用。
 - 自动调整标题标记（`<R8` / `R8`），并在更新页提醒内核与模块版本不一致。
 
-6 个标签页涵盖概览（CPU/GPU/RAM/电池监控、配置、频率、FAS、ZRAM 二次压缩）、网络（BBRv3、`fq_codel`/`cake`/`fq`）、电源（7A 快充、暂停充电、充电上限、WriteBooster、I/O、F2FS ATGC、默认 `5160 mAh` 电池配置、备份/恢复）、显示（HBM、DT2W、震动 `vmax_mv`、KCAL、检查、导出日志、高级选项）、性能测试与更新（静态 `update.json` + GitHub API 回退）。支持 12 种语言（每种 `285` 条）。
+6 个标签页涵盖概览（CPU/GPU/RAM/电池监控、配置、频率、FAS、ZRAM 二次压缩）、网络（BBRv3、`fq_codel`/`cake`/`fq`）、电源（7A 快充、暂停充电、充电上限、WriteBooster、I/O、F2FS ATGC、默认 `5160 mAh` 电池配置、备份/恢复）、显示（HBM、DT2W、震动 `vmax_mv`、KCAL、检查、导出日志、高级选项）、性能测试与更新（静态 `update.json` + GitHub API 回退）。`v8.0` 采用圆角横幅顶栏（`scripts/webui/banner.jpg`，`1120x630`）、2x2 快捷操作网格、底部液态玻璃导航栏（共 `2` 处 `backdrop-filter`）、暖炭黑樱粉暗色与玫瑰浅色主题，以及 12 种语言的精简标签（每种 `285` 条）。
 
 ## 更新日志（`R8.0-SuSFS-v2.4.0`）
 
@@ -43,7 +43,8 @@
 - 默认电池配置改为 `0`（`5160 mAh`），并在 `qpnp-fg-gen4.c` 中将 SOC 上限限制在 `100%`。
 - 修复 `KernelSU/kernel/selinux/sepolicy.c` 的 `flex_array` 分支缺少 `susfs_add_sus_type()` 的问题，并扩展 `security/selinux/hooks.c` 中 `handle_selinux_setprocattr()` 覆盖全部 `attr` 写入；Duck Detector 下 `ksu` 与 `ksu_file` 均已被 `app_zygote` 拒绝。
 - 不添加唤醒锁拦截，避免通知延迟。
-- 清理 `compile.sh`、`AnyKernel3/banner`、`scripts/e404` 和 `README.md` 中的 ASCII 横幅，仅显示 `E404`。
+- 清理 `compile.sh`、`AnyKernel3/banner`、`AnyKernel3/anykernel.sh` 和 `scripts/e404` 中的 ASCII 横幅，仅显示 `E404`；所有 README 顶部改用 `media/e404_banner.jpg`（`1600x900`）横幅图。
+- WebUI `v8.0` 重构为横幅顶栏 + 底部液态玻璃导航、2x2 快捷操作、樱粉暗色 / 玫瑰浅色主题、纵向提交时间轴、单行 4 列 `page-cluster`、12 语言精简标签，并优化滚动与切换卡顿（`blur(8px) saturate(135%)`、`translate3d`、`contain: layout paint style`、`chartCache`、`lastCompatKey`）。
 - WebUI `v8.0` 新增 `bgblock`、`io`、`vib`、`fastune`、`pausechg`、`zram_recomp`、`f2fs_atgc`、配置备份/恢复、旧内核自动检测、`module_update.json` 以及 GitHub Actions 工作流。
 
 完整历史、命令表、sysfs 与编译说明请查看 [README.md](../README.md)。

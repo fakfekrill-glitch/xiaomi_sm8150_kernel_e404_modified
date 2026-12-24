@@ -106,13 +106,22 @@ Semua pengaturan ada di modul WebUI `e404_cli`. Backend `/data/adb/modules/e404_
 - Mematikan hanya kontrol yang tidak ada di kernel aktif (contohnya `ZRAM Recomp` dan `F2FS ATGC` pada `R7.x`), sementara fitur lama yang masih ada tetap jalan.
 - Mengubah label header (`<R8` untuk E404 lama, `R8` untuk R8+) dan menandai ketidakcocokan kernel di tab Updates.
 
+### Tampilan dan responsivitas
+UI `v8.0` memakai tata letak baru yang mengikuti warna banner kustom `E404`:
+- Header hero melengkung penuh (`0 0 28px 28px`) dengan `scripts/webui/banner.jpg` (`1120x630`), scrim gelap, serta tombol tema, bahasa, dan `Live` selebar `52px` di sisi kanan (`E404_WebUI_Preview.html` menyematkan banner dalam format base64).
+- Grid aksi cepat 2x2 di bagian atas Beranda (`Cek sistem`, `Ekspor log`, `Update`, `Muat ulang`).
+- Bilah navigasi bawah liquid-glass (`6` tab ikon dan label dengan indikator kapsul aktif) dan toast mengambang (`border-radius: 14px`) di atas bilah tersebut (total `2` permukaan `backdrop-filter`).
+- Tema gelap arang hangat dengan aksen magenta sakura dan tema terang rose-alabaster yang serasi dengan banner, slider range kustom, baris 4 kolom untuk `page-cluster` (`0`-`3`), serta timeline commit vertikal di tab Update.
+- Label tab bawah dan tombol diringkas di seluruh 12 bahasa (`285` key per bahasa) agar tidak terpotong di layar sempit.
+- Optimisasi pengurangan stutter: `blur(8px) saturate(135%)` dibatasi 2 permukaan, posisi `translate3d` (`will-change: transform` hanya di dock bawah), `contain: layout paint style`, `touch-action: manipulation`, transisi tab `70ms`, cache `Intl.DateTimeFormat`, `chartCache` yang melewati gambar ulang SVG bila titik tidak berubah, dan cache `lastCompatKey`.
+
 ### Ringkasan 6 tab
-- Overview: grafik CPU, GPU, RAM, dan baterai, profil (`battery`, `balanced`, `performance`), batas clock CPU (`0`/`4`/`7`) dan GPU, FAS (`fas`, `fas_input_boost_ms`, `fas_big_prime_boost`), Novatek gaming touch, serta Memory & ZRAM (`lz4`, `zstd 1.5.7`, `lzo-rle`, recompress idle/huge, `swappiness`, `page-cluster`, MGLRU `min_ttl_ms`) dari `mm_stat`.
+- Overview: grafik CPU, GPU, RAM, dan baterai, grid aksi cepat 2x2, profil (`battery`, `balanced`, `performance`), batas clock CPU (`0`/`4`/`7`) dan GPU, FAS (`fas`, `fas_input_boost_ms`, `fas_big_prime_boost`), Novatek gaming touch, serta Memory & ZRAM (`lz4`, `zstd 1.5.7`, `lzo-rle`, recompress idle/huge, `swappiness`, `page-cluster`, MGLRU `min_ttl_ms`) dari `mm_stat`.
 - Network: TCP congestion (`bbr` / BBRv3, `bbrplus`, `westwood`, `reno`), qdisc (`fq_codel`, `cake`, `fq`), dan reset antarmuka.
 - Power: Force 7A Fast Charge, pause charging (`input_suspend`, reset saat reboot), batas stop charging (`50`-`100%`), UFS 3.1 WriteBooster, I/O (`scheduler`, `read_ahead_kb`, `nr_requests`), F2FS ATGC, profil baterai (`5160` default / `6000` / `6500 mAh`) + `batt_capacity_mah` kustom (`0` otomatis), dan persistensi `/data/adb/e404_boot.conf` dengan backup/restore (default awal `performance`).
 - Display: HBM, DT2W, voltase getar (`vmax_mv`, `1504`-`3544 mV`), preset dan slider KCAL RGB/HSIC, Run check, Export log, serta panel lanjutan tertutup (`kgsl_skip_zeroing`, `file_sync`, `bg_blocklist`).
 - Benchmark: uji throttling CPU dan GPU lewat browser.
-- Updates: membaca feed statis `update.json` (fallback ke API GitHub), tombol salin SHA-256, dan commit terbaru `main-susfs`.
+- Updates: membaca feed statis `update.json` (fallback ke API GitHub), tombol salin SHA-256, dan commit terbaru `main-susfs` dalam tampilan timeline vertikal.
 
 Mendukung mode gelap/terang dan 12 bahasa (`285` key per bahasa).
 
@@ -124,7 +133,10 @@ Mendukung mode gelap/terang dan 12 bahasa (`285` key per bahasa).
 - Profil baterai default diubah ke `0` (`5160 mAh` bawaan `vayu`), plus pembatasan `soc_scale_msoc` di `qpnp-fg-gen4.c` agar mentok di `100%` dan menghormati override `batt_capacity_mah`.
 - Memperbaiki panggilan `susfs_add_sus_type()` di cabang `flex_array` Linux 4.14 pada `KernelSU/kernel/selinux/sepolicy.c` dan meneruskan seluruh `setprocattr` di `security/selinux/hooks.c` ke `susfs_selinux_setprocattr()` untuk `UID >= 10000`. Teruji di Duck Detector: konteks `ksu` dan `ksu_file` ditolak `app_zygote`, beda timing hilang, dampak SELinux turun ke `Medium`.
 - Tanpa wakelock blocker / deep sleep agresif agar notifikasi dan alarm tidak telat.
-- Membersihkan banner ASCII di `compile.sh`, `AnyKernel3/banner`, `scripts/e404`, dan `README.md` menjadi `E404` saja tanpa label `R6`/`R7`/`R8`.
+- Membersihkan banner ASCII saat flashing dan CLI (`compile.sh`, `AnyKernel3/banner`, `AnyKernel3/anykernel.sh`, `scripts/e404`) menjadi `E404` polos tanpa label `R6`/`R7`/`R8`.
+- Mengganti blok ASCII paling atas di `README.md` dan 11 file `docs/README.*.md` dengan banner grafis `media/e404_banner.jpg` (`1600x900`), serta menambahkan panduan step by step BRENE `v0.0.79+`.
+- WebUI `v8.0`: merombak tampilan dengan hero banner melengkung (`scripts/webui/banner.jpg`, `1120x630`), kontrol kanan `52px`, grid aksi cepat 2x2, dock navigasi bawah liquid-glass 6 tab, toast di atas dock (`2` permukaan `backdrop-filter`), tema gelap arang hangat + magenta sakura dan tema terang rose-alabaster, slider kustom, grid 4 kolom `page-cluster` (`0`-`3`), timeline commit vertikal, serta banner base64 di `E404_WebUI_Preview.html`.
+- WebUI `v8.0`: meringkas label 12 bahasa (`285` key per bahasa) dan menerapkan optimisasi anti-stutter (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `touch-action: manipulation`, transisi tab `70ms`, cache `Intl.DateTimeFormat`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0`: kontrol `bgblock`, `io`, `vib`, `fastune`, `pausechg`, `zram_recomp`, `f2fs_atgc`, backup/restore config, deteksi otomatis kernel lama, `module_update.json` (`updateJson`), serta `update.json` + GitHub Actions CI.
 
 Lihat [README.md](../README.md) untuk riwayat rilis `R7.2` dan `R7.1`, daftar perintah internal, sysfs, catatan teknis, dan panduan build.

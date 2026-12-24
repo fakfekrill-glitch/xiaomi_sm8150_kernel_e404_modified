@@ -35,7 +35,7 @@ Cả hai bản ZIP kernel đều kèm WebUI `v8.0` trong `tools/`. Hãy flash `E
 - Chỉ vô hiệu hóa các mục thiếu trên kernel đang chạy (ví dụ `ZRAM Recomp` và `F2FS ATGC` trên `R7.x`).
 - Đổi nhãn tiêu đề (`<R8` / `R8`) và báo lệch phiên bản ở tab Updates.
 
-6 tab gồm Overview, Network, Power (hồ sơ pin mặc định `5160 mAh`, I/O, F2FS ATGC, tạm dừng sạc, sao lưu/khôi phục), Display (HBM, DT2W, rung `vmax_mv`, KCAL, kiểm tra, xuất log, tùy chỉnh nâng cao), Benchmark và Updates (`update.json` tĩnh + dự phòng API GitHub). Hỗ trợ 12 ngôn ngữ (`285` khóa).
+6 tab gồm Overview, Network, Power (hồ sơ pin mặc định `5160 mAh`, I/O, F2FS ATGC, tạm dừng sạc, sao lưu/khôi phục), Display (HBM, DT2W, rung `vmax_mv`, KCAL, kiểm tra, xuất log, tùy chỉnh nâng cao), Benchmark và Updates (`update.json` tĩnh + dự phòng API GitHub). Bản `v8.0` có hero banner bo góc (`scripts/webui/banner.jpg`, `1120x630`), lưới thao tác nhanh 2x2, thanh điều hướng đáy liquid-glass (`2` bề mặt `backdrop-filter`), giao diện tối than ấm sakura và sáng hồng nhạt, cùng nhãn rút gọn cho 12 ngôn ngữ (`285` khóa).
 
 ## Thay đổi chính (`R8.0-SuSFS-v2.4.0`)
 
@@ -43,7 +43,8 @@ Cả hai bản ZIP kernel đều kèm WebUI `v8.0` trong `tools/`. Hãy flash `E
 - Đổi hồ sơ pin mặc định về `0` (`5160 mAh`) và giới hạn `soc_scale_msoc` ở `100%` trong `qpnp-fg-gen4.c`.
 - Sửa thiếu `susfs_add_sus_type()` trong nhánh `flex_array` của `KernelSU/kernel/selinux/sepolicy.c` và mở rộng `handle_selinux_setprocattr()` trong `security/selinux/hooks.c`; cả hai ngữ cảnh `ksu` và `ksu_file` đều bị `app_zygote` từ chối.
 - Không thêm bộ chặn wakelock để tránh trễ thông báo.
-- Làm gọn banner ASCII chỉ còn `E404`, bỏ nhãn `R6`/`R7`/`R8`.
+- Làm gọn banner ASCII khi flash và CLI chỉ còn `E404` (bỏ nhãn `R6`/`R7`/`R8`); phần đầu README dùng ảnh banner `media/e404_banner.jpg` (`1600x900`).
+- Thiết kế lại WebUI `v8.0` với hero banner, thanh đáy liquid-glass, lưới 2x2, chủ đề tối sakura / sáng hồng nhạt, dòng thời gian commit dọc, `page-cluster` 4 cột, nhãn ngắn 12 ngôn ngữ và tối ưu giảm giật (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - Cập nhật WebUI `v8.0` và GitHub Actions CI.
 
 Xem [README.md](../README.md) để đọc lịch sử đầy đủ, lệnh backend, sysfs và cách biên dịch.

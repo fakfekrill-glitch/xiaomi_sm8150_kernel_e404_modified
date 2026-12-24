@@ -118,15 +118,24 @@ Every setting lives in the BakaSU / KernelSU WebUI module (`e404_cli`). `/data/a
 - Disables only the controls missing from the running kernel (for example `ZRAM Recomp` and `F2FS ATGC` on `R7.x`), while older controls that exist keep working.
 - Adjusts the header tag (`<R8` on older E404, `R8` on R8+, `v8.0` in preview or non-E404) and flags the kernel mismatch in the Updates tab instead of reporting it as up to date.
 
+### Visual layout and responsiveness
+The `v8.0` interface replaces the earlier top tab bar with a layout anchored to the custom `E404` banner:
+- Edge-to-edge rounded hero (`0 0 28px 28px`) displaying `scripts/webui/banner.jpg` (`1120x630`) behind a dark gradient scrim, with aligned right-edge `52px` theme, language, and `Live` controls (`E404_WebUI_Preview.html` embeds the banner as a base64 data URI).
+- 2x2 outlined quick-action grid at the top of Overview (`Run check`, `Export log`, `Updates`, `Refresh`).
+- Fixed liquid-glass bottom navigation bar (`6` icon and label tabs with an active pill) and a floating toast (`border-radius: 14px`) above the dock (`2` `backdrop-filter` surfaces total).
+- Warm charcoal dark theme with a sakura-magenta accent and a rose-alabaster light theme tuned to the banner, custom range sliders, a single-row 4-column `page-cluster` (`0` to `3`) selector, and a vertical commit timeline in Updates.
+- Shortened bottom-nav and control labels across all 12 languages (`en`, `id`, `ms`, `zh`, `ja`, `ru`, `es`, `pt`, `tr`, `vi`, `de`, `fr`, `285` keys each).
+- Render optimizations to reduce scroll and tab stutter on phones: `blur(8px) saturate(135%)` limited to 2 surfaces, `translate3d` positioning (`will-change: transform` on the bottom dock only), `contain: layout paint style`, `touch-action: manipulation`, `70ms` tab transition, cached `Intl.DateTimeFormat` instances, `chartCache` with signature-based SVG redraw skipping, and `lastCompatKey` gating for compatibility checks.
+
 ### What the 6 tabs cover
-- Overview shows live CPU, GPU, RAM, and battery graphs, profile switching (`battery`, `balanced`, `performance`), per-cluster CPU (`0`/`4`/`7`) and GPU frequency limits, FAS (`fas`, `fas_input_boost_ms`, `fas_big_prime_boost`), Novatek gaming touch, and Memory & ZRAM tuning (`lz4`, `zstd 1.5.7`, `lzo-rle`, secondary recompression for idle/huge pages, `swappiness`, `page-cluster`, MGLRU `min_ttl_ms`) with live compression ratio and physical RAM usage from `mm_stat`.
+- Overview shows live CPU, GPU, RAM, and battery graphs, the 2x2 quick-action grid, profile switching (`battery`, `balanced`, `performance`), per-cluster CPU (`0`/`4`/`7`) and GPU frequency limits, FAS (`fas`, `fas_input_boost_ms`, `fas_big_prime_boost`), Novatek gaming touch, and Memory & ZRAM tuning (`lz4`, `zstd 1.5.7`, `lzo-rle`, secondary recompression for idle/huge pages, `swappiness`, `page-cluster`, MGLRU `min_ttl_ms`) with live compression ratio and physical RAM usage from `mm_stat`.
 - Network manages TCP congestion control (`bbr` / BBRv3, `bbrplus`, `westwood`, `reno`), queue discipline (`fq_codel`, `cake`, `fq`), and interface reattachment.
 - Power controls Force 7A Fast Charge, pause charging (`input_suspend`, resets on reboot), charge stop limit (`50` to `100%`), UFS 3.1 WriteBooster, Storage I/O (`scheduler`, `read_ahead_kb`, `nr_requests`), F2FS ATGC (`atgc_enable`, `atgc_age_weight`), battery profile (`5160` default / `6000` / `6500 mAh`) plus custom `batt_capacity_mah` override (`0` restores learned capacity), and `/data/adb/e404_boot.conf` boot persistence with backup and restore (fresh installs default to `performance`).
 - Display holds High Brightness Mode (HBM), Double Tap to Wake (`dt2w`), vibrator voltage (`vmax_mv`, `1504` to `3544 mV`), KCAL RGB presets and sliders, KCAL HSIC sliders (`hue`, `saturation`, `value`, `contrast`), Run check, Export log, and a collapsed Advanced kernel tweaks panel (`kgsl_skip_zeroing`, `file_sync`, `bg_blocklist`).
 - Benchmark runs browser-based CPU and GPU throttling checks with live charts.
-- Updates reads release notes from static `update.json` (with GitHub API fallback), shows SHA-256 copy buttons, and lists recent `main-susfs` commits.
+- Updates reads release notes from static `update.json` (with GitHub API fallback), shows SHA-256 copy buttons, and lists recent `main-susfs` commits in a vertical timeline.
 
-The interface supports dark and light modes, 12 languages (`en`, `id`, `ms`, `zh`, `ja`, `ru`, `es`, `pt`, `tr`, `vi`, `de`, `fr`, `285` keys each), sequential non-blocking command dispatch, and `hbm_mode = 2` normalization.
+The interface supports dark and light modes, 12 languages (`285` keys each), sequential non-blocking command dispatch, and `hbm_mode = 2` normalization.
 
 ## Changelog
 
@@ -140,15 +149,20 @@ Kernel and SELinux:
 - Fixed missing `susfs_add_sus_type()` call in the Linux 4.14 `flex_array` branch of `KernelSU/kernel/selinux/sepolicy.c` (lines `936` to `938`).
 - Updated `handle_selinux_setprocattr()` in `security/selinux/hooks.c` (lines `6591` to `6596`) to route all `attr` writes (`current`, `fscreate`, `exec`, `keycreate`, `sockcreate`) through `susfs_selinux_setprocattr()` for `UID >= 10000` when `ksu_selinux_hide_running` is active. Verified on Duck Detector: both KernelSU contexts (`ksu` and `ksu_file`) are rejected by `app_zygote`, timing side-channel mismatch is gone, and SELinux impact dropped from `High` to `Medium`.
 - Kept `drivers/base/power/wakeup.c` stock (no wakelock blocker or aggressive deep sleep) so notifications and alarms arrive on time.
-- Cleaned up flashing and CLI ASCII banners (`compile.sh`, `AnyKernel3/banner`, `AnyKernel3/anykernel.sh`, `scripts/e404`, `README.md`) to display `E404` without `R6`/`R7`/`R8` version tags baked into the art.
+- Cleaned up flashing and CLI ASCII banners (`compile.sh`, `AnyKernel3/banner`, `AnyKernel3/anykernel.sh`, `scripts/e404`) to display plain `E404` without `R6`/`R7`/`R8` version tags baked into the art.
+- Replaced the top ASCII block in `README.md` and all 11 `docs/README.*.md` files with the custom `media/e404_banner.jpg` graphic banner (`1600x900`), and added the BRENE `v0.0.79+` setup table.
 
 BakaSU WebUI (`v8.0`) and CI:
+- Redesigned the interface with a rounded edge-to-edge hero displaying `scripts/webui/banner.jpg` (`1120x630`), dark scrim, aligned `52px` right-edge controls (`theme`, `lang`, `Live`), a 2x2 quick-action grid, and a base64-inlined banner in `E404_WebUI_Preview.html`.
+- Moved navigation to a fixed liquid-glass bottom dock (`6` icon and label tabs with active pill) and placed the `14px`-radius toast above the dock (`2` `backdrop-filter` surfaces total).
+- Matched dark mode (warm charcoal with sakura-magenta accent) and light mode (rose-alabaster) to the banner, added custom range sliders, set `page-cluster` (`0` to `3`) to a single 4-column row, and formatted Updates commits as a vertical timeline.
+- Shortened bottom-nav and control labels across all 12 languages (`285` keys each) to avoid wrapping on narrow screens.
+- Trimmed stutter with `blur(8px) saturate(135%)` capped to 2 surfaces, `translate3d`, `will-change: transform` on the bottom dock only, `contain: layout paint style`, `touch-action: manipulation`, `70ms` tab transitions, cached `Intl.DateTimeFormat`, `chartCache` SVG redraw skipping, and `lastCompatKey` gating.
 - Added controls for `bgblock`, `io` (`sched`/`ra`/`nr`), vibrator `vmax_mv` (`1504` to `3544 mV`), `fastune` (`boost_ms`, `big_prime`), `pausechg` (`input_suspend`, not persisted across reboot), `zram_recomp`, `f2fs_atgc`, and boot config backup/restore.
 - Added live kernel capability probing (`STATIC_CMD`) that detects older kernels (`R7.x` or non-E404), shows a warning banner, and disables only the controls missing from the running kernel.
 - Added `module_update.json` and `updateJson` in `module.prop` so BakaSU Manager surfaces the Update button for `e404_cli`.
 - Updated `Updates` tab to read static `update.json` first with GitHub API fallback and SHA-256 copy buttons.
 - Added `scripts/gen_update_json.py` and `.github/workflows/build.yml` (unignored `.github/workflows/` in `.gitignore`) matching the exact native BakaSU module zip layout.
-- Updated `i18n.js` to `285` keys across all 12 languages.
 
 ### `R7.2-SuSFS-v2.4.0` (`fd0449d59`)
 
