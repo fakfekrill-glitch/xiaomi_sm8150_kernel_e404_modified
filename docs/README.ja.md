@@ -46,6 +46,8 @@ POCO X3 Pro（`vayu`、Snapdragon 860 / `SM8150-AC`）向け Linux `4.14.356` �
 - `compile.sh`、`AnyKernel3/banner`、`AnyKernel3/anykernel.sh`、`scripts/e404` の ASCII バナーを `E404` のみに統一し、全 README 上部を `media/e404_banner.jpg`（`1600x900`）に差し替え。
 - WebUI `v8.0` の UI を刷新（バナーヒーロー、下部グラスナビ、2x2 操作、サクラマゼンタ暗色/ローズ明色、縦タイムライン、`page-cluster` 4 列、12 言語短縮ラベル）し、描画負荷を削減（`blur(8px) saturate(135%)`、`translate3d`、`contain: layout paint style`、`chartCache`、`lastCompatKey`）。
 - WebUI `v8.0` と GitHub Actions ビルド設定を追加。
+- `R8.0` で旧カーネル警告が誤表示される不具合を修正（KCAL パスを `/sys/module/msm_drm/parameters` へ変更、`qti_haptics/parameters/vmax_mv_override` フォールバック追加、任意ノードと必須判定を分離）。
+- 重複 `*-Image`/`*-dtb` の削除と `vayu` 未使用の AnyKernel3 バイナリ 5 本の除外により、両カーネル ZIP を `31.85 MB` から `15.82 MB`（`-50.3%`）へ縮小。`R8.0` 導入済みなら `E404-Kernel-Module-WebUI.zip` の更新のみで足ります。
 
 詳細履歴・sysfs・ビルド方法は [README.md](../README.md) を参照してください。
 

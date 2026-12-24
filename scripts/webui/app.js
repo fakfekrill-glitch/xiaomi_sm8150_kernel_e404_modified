@@ -53,8 +53,11 @@
     "kv k_variant \"$([ -e /proc/sys/vm/unprivileged_userfaultfd ] && echo BPF || echo NON-BPF)\"",
     "kv k_build \"$(sed -n 's/.*\\(#[0-9].*\\)/\\1/p' /proc/version 2>/dev/null | head -n 1)\"",
     "VIB_NODE=\"\"",
-    "for _vn in /sys/class/leds/vibrator/vmax_mv /sys/devices/platform/soc/*vibrator*/leds/vibrator/vmax_mv /sys/devices/platform/soc/*vib*/leds/vibrator/vmax_mv /sys/class/timed_output/vibrator/vmax_mv; do [ -e \"$_vn\" ] && VIB_NODE=\"$_vn\" && break; done",
+    "for _vn in /sys/class/leds/vibrator/vmax_mv /sys/devices/platform/soc/*vibrator*/leds/vibrator/vmax_mv /sys/devices/platform/soc/*vib*/leds/vibrator/vmax_mv /sys/class/timed_output/vibrator/vmax_mv /sys/module/qti_haptics/parameters/vmax_mv_override; do [ -e \"$_vn\" ] && VIB_NODE=\"$_vn\" && break; done",
     "kv _vib_node \"$VIB_NODE\"",
+    "KCAL_DIR=\"\"",
+    "for _kd in /sys/module/msm_drm/parameters /sys/module/msm_kcal_compat/parameters; do [ -e \"$_kd/kcal_red\" ] && KCAL_DIR=\"$_kd\" && break; done",
+    "kv _kcal_dir \"$KCAL_DIR\"",
     "F2FS_DIR=\"\"",
     "_fdev=$(awk '$2 == \"/data\" && $3 == \"f2fs\" { print $1; exit }' /proc/mounts 2>/dev/null)",
     "if [ -n \"$_fdev\" ]; then _freal=$(readlink -f \"$_fdev\" 2>/dev/null || echo \"$_fdev\"); _fb=\"${_freal##*/}\"; [ -d \"/sys/fs/f2fs/$_fb\" ] && F2FS_DIR=\"/sys/fs/f2fs/$_fb\"; fi",
@@ -76,7 +79,7 @@
     "kv hbm_avail \"$([ -n \"$HBM_NODE\" ] && echo 1 || echo 0)\"",
     "kv dt2w_avail \"$([ -e /sys/touchpanel/double_tap ] && echo 1 || echo 0)\"",
     "kv vib_avail \"$([ -n \"$VIB_NODE\" ] && echo 1 || echo 0)\"",
-    "kv kcal_avail \"$([ -e /sys/module/msm_kcal_compat/parameters/kcal_red ] && echo 1 || echo 0)\"",
+    "kv kcal_avail \"$([ -n \"$KCAL_DIR\" ] && echo 1 || echo 0)\"",
     "kv kgsl_zero_avail \"$([ -e /sys/kernel/e404/kgsl_skip_zeroing ] && echo 1 || echo 0)\"",
     "kv fsync_avail \"$([ -e /sys/kernel/e404/file_sync ] && echo 1 || echo 0)\"",
     "kv bg_block_avail \"$([ -e /sys/kernel/e404/bg_blocklist ] && echo 1 || echo 0)\"",
@@ -178,7 +181,7 @@
       "rv /proc/sys/vm/swappiness vm_swap",
       "rv /proc/sys/vm/page-cluster vm_pc",
       "rv /sys/kernel/mm/lru_gen/min_ttl_ms mglru_ttl",
-      "KDIR=/sys/module/msm_kcal_compat/parameters",
+      "KDIR=\"" + (s._kcal_dir || "/sys/module/msm_drm/parameters") + "\"",
       "if [ -r \"$KDIR/kcal_red\" ]; then IFS= read -r _kr < \"$KDIR/kcal_red\" || true; IFS= read -r _kg < \"$KDIR/kcal_green\" || true; IFS= read -r _kb < \"$KDIR/kcal_blue\" || true; IFS= read -r _kh < \"$KDIR/kcal_hue\" || true; IFS= read -r _ks < \"$KDIR/kcal_sat\" || true; IFS= read -r _kv < \"$KDIR/kcal_val\" || true; IFS= read -r _kc < \"$KDIR/kcal_cont\" || true; kv kcal \"${_kr}/${_kg}/${_kb}\"; kv kcal_hsic \"${_kh:-0}/${_ks:-255}/${_kv:-255}/${_kc:-255}\"; fi",
       "rv /proc/sys/net/ipv4/tcp_congestion_control tcp_cc",
       "rv /proc/sys/net/core/default_qdisc qdisc_def"
@@ -270,6 +273,7 @@
     dt2w_avail: "1",
     vib_avail: "1",
     kcal_avail: "1",
+    _kcal_dir: "/sys/module/msm_drm/parameters",
     kgsl_zero_avail: "1",
     fsync_avail: "1",
     bg_block_avail: "1",
@@ -966,11 +970,14 @@
 
   function getKernelCompat(s) {
     if (!hasBridge() || !s || !staticMeta || Object.keys(staticMeta).length === 0) {
-      return { isE404: true, isR8: true, missingLabels: [] };
+      return { isE404: true, isR8: true, missingCoreLabels: [], missingLabels: [] };
     }
     const isE404 = s.e404_dir_avail === "1" || s.e404_fas_avail === "1" || s.batt_prof_avail === "1";
+    const missingCore = [];
     const missing = [];
-    const checks = [
+    // Core kernel-version features trigger the older-kernel warning; hardware/ROM nodes only disable their own control.
+    // Fitur inti versi kernel memicu peringatan kernel lama; node hardware/ROM hanya mematikan kontrolnya sendiri.
+    const coreChecks = [
       ["zram_recomp_avail", "ZRAM Recomp"],
       ["f2fs_atgc_avail", "F2FS ATGC"],
       ["e404_fas_avail", "FAS"],
@@ -978,25 +985,33 @@
       ["fas_bp_avail", "FAS Big/Prime"],
       ["fas_ms_avail", "FAS Boost ms"],
       ["fc_avail", "Fast Charge"],
-      ["pausechg_avail", "Pause Charge"],
-      ["wb_node_avail", "UFS WriteBooster"],
       ["io_avail", "I/O Queue"],
       ["batt_prof_avail", "Battery Profile"],
       ["batt_cap_avail", "Custom mAh"],
-      ["hbm_avail", "HBM"],
-      ["dt2w_avail", "DT2W"],
-      ["vib_avail", "Vibrator mV"],
-      ["kcal_avail", "KCAL"],
       ["kgsl_zero_avail", "KGSL Zeroing"],
       ["fsync_avail", "file_sync"],
       ["bg_block_avail", "BG Blocklist"],
       ["mglru_ttl_avail", "MGLRU TTL"],
     ];
-    checks.forEach(([flag, label]) => {
+    const optionalChecks = [
+      ["pausechg_avail", "Pause Charge"],
+      ["wb_node_avail", "UFS WriteBooster"],
+      ["hbm_avail", "HBM"],
+      ["dt2w_avail", "DT2W"],
+      ["vib_avail", "Vibrator mV"],
+      ["kcal_avail", "KCAL"],
+    ];
+    coreChecks.forEach(([flag, label]) => {
+      if (s[flag] === "0") {
+        missingCore.push(label);
+        missing.push(label);
+      }
+    });
+    optionalChecks.forEach(([flag, label]) => {
       if (s[flag] === "0") missing.push(label);
     });
     const isR8 = isE404 && s.zram_recomp_avail === "1" && s.f2fs_atgc_avail === "1";
-    return { isE404, isR8, missingLabels: missing };
+    return { isE404, isR8, missingCoreLabels: missingCore, missingLabels: missing };
   }
 
   function renderState(s, skipChartRecord = false) {
@@ -1022,7 +1037,7 @@
     setText(byId("kernel-ver-badge"), s.kernel || "4.19.404R");
 
     const compat = getKernelCompat(s);
-    const compatKey = (hasBridge() ? "1" : "0") + "|" + lang + "|" + (compat.isE404 ? "1" : "0") + "|" + (compat.isR8 ? "1" : "0") + "|" + compat.missingLabels.join(",");
+    const compatKey = (hasBridge() ? "1" : "0") + "|" + lang + "|" + (compat.isE404 ? "1" : "0") + "|" + (compat.isR8 ? "1" : "0") + "|" + compat.missingCoreLabels.join(",") + "|" + compat.missingLabels.join(",");
     if (compatKey !== lastCompatKey) {
       lastCompatKey = compatKey;
       const tipDis = t("compatDisabledToast");
@@ -1035,13 +1050,14 @@
       }
       const compatBanner = byId("compat-banner");
       if (compatBanner) {
-        const showCompat = hasBridge() && compat.missingLabels.length > 0;
+        const showCompat = hasBridge() && (!compat.isE404 || !compat.isR8 || compat.missingCoreLabels.length > 0);
         compatBanner.hidden = !showCompat;
         if (showCompat) {
+          const bannerList = compat.missingCoreLabels.length > 0 ? compat.missingCoreLabels : compat.missingLabels;
           setText(byId("compat-banner-title"), compat.isE404 ? t("compatOldTitle") : t("compatNonE404Title"));
           setText(
             byId("compat-banner-desc"),
-            formatTemplate(t("compatBannerDesc"), { list: compat.missingLabels.join(", ") })
+            formatTemplate(t("compatBannerDesc"), { list: bannerList.join(", ") })
           );
         }
       }
@@ -1411,12 +1427,17 @@
     const btnVib = byId("btn-vib-apply");
     setControlDisabled(rngVib, !vibNodePresent, !vibNodePresent ? t("compatDisabledToast") : "");
     setControlDisabled(btnVib, !vibNodePresent, !vibNodePresent ? t("compatDisabledToast") : "");
-    if (vibNodePresent && s.vib_mv) {
-      const vibVal = String(Math.max(1504, Math.min(3544, parseInt(resolveLocked("vib_mv", s.vib_mv), 10) || 2800)));
-      setText(byId("val-vib-badge"), vibVal + " mV");
-      if (!vibDirty) {
-        if (rngVib && document.activeElement !== rngVib) rngVib.value = vibVal;
-        setText(byId("num-vib"), vibVal);
+    if (vibNodePresent && s.vib_mv !== undefined && s.vib_mv !== "") {
+      const vibParsed = parseInt(resolveLocked("vib_mv", s.vib_mv), 10);
+      if (vibParsed > 0) {
+        const vibVal = String(Math.max(1504, Math.min(3544, vibParsed)));
+        setText(byId("val-vib-badge"), vibVal + " mV");
+        if (!vibDirty) {
+          if (rngVib && document.activeElement !== rngVib) rngVib.value = vibVal;
+          setText(byId("num-vib"), vibVal);
+        }
+      } else {
+        setText(byId("val-vib-badge"), "Auto");
       }
     } else {
       setText(byId("val-vib-badge"), vibNodePresent ? "-- mV" : "N/A");

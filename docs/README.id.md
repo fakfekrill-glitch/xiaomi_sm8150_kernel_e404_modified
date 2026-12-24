@@ -105,6 +105,7 @@ Semua pengaturan ada di modul WebUI `e404_cli`. Backend `/data/adb/modules/e404_
 - Menampilkan banner peringatan berisi daftar fitur yang tidak tersedia, lengkap dengan tombol ke tab Updates.
 - Mematikan hanya kontrol yang tidak ada di kernel aktif (contohnya `ZRAM Recomp` dan `F2FS ATGC` pada `R7.x`), sementara fitur lama yang masih ada tetap jalan.
 - Mengubah label header (`<R8` untuk E404 lama, `R8` untuk R8+) dan menandai ketidakcocokan kernel di tab Updates.
+- Memisahkan pengecekan fitur inti kernel dari node opsional hardware/ROM (`KCAL`, `Vibrator mV`, `HBM`, `DT2W`, `UFS WriteBooster`, `Pause Charge`) agar node opsional yang hilang hanya mematikan kontrolnya sendiri tanpa memicu peringatan kernel lama pada `R8.0`.
 
 ### Tampilan dan responsivitas
 UI `v8.0` memakai tata letak baru yang mengikuti warna banner kustom `E404`:
@@ -138,6 +139,8 @@ Mendukung mode gelap/terang dan 12 bahasa (`285` key per bahasa).
 - WebUI `v8.0`: merombak tampilan dengan hero banner melengkung (`scripts/webui/banner.jpg`, `1120x630`), kontrol kanan `52px`, grid aksi cepat 2x2, dock navigasi bawah liquid-glass 6 tab, toast di atas dock (`2` permukaan `backdrop-filter`), tema gelap arang hangat + magenta sakura dan tema terang rose-alabaster, slider kustom, grid 4 kolom `page-cluster` (`0`-`3`), timeline commit vertikal, serta banner base64 di `E404_WebUI_Preview.html`.
 - WebUI `v8.0`: meringkas label 12 bahasa (`285` key per bahasa) dan menerapkan optimisasi anti-stutter (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `touch-action: manipulation`, transisi tab `70ms`, cache `Intl.DateTimeFormat`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0`: kontrol `bgblock`, `io`, `vib`, `fastune`, `pausechg`, `zram_recomp`, `f2fs_atgc`, backup/restore config, deteksi otomatis kernel lama, `module_update.json` (`updateJson`), serta `update.json` + GitHub Actions CI.
+- Memperbaiki false positive `Kernel versi lama terdeteksi` pada `R8.0`: path KCAL diubah ke `/sys/module/msm_drm/parameters` (fallback `msm_kcal_compat`) di `app.js` dan `scripts/e404`, menambahkan fallback vibrator `/sys/module/qti_haptics/parameters/vmax_mv_override` (tampil `Auto` saat `0`), serta memisahkan node opsional hardware/ROM dari pengecekan inti kernel.
+- Memperkecil kedua zip kernel dari `31.85 MB` menjadi `15.82 MB` (`-50.3%`) di `compile.sh` dan `.github/workflows/build.yml` dengan menghapus copy duplikat `*-Image`/`*-dtb` serta mengecualikan 5 binary AnyKernel3 yang tidak terpakai di `vayu` (`snapshotupdater_static`, `httools_static`, `lptools_static`, `fec`, `magiskpolicy`). Pengguna yang sudah di `R8.0` cukup update `E404-Kernel-Module-WebUI.zip`.
 
 Lihat [README.md](../README.md) untuk riwayat rilis `R7.2` dan `R7.1`, daftar perintah internal, sysfs, catatan teknis, dan panduan build.
 

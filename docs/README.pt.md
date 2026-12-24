@@ -46,6 +46,8 @@ Ambos os ZIPs incluem a WebUI `v8.0` em `tools/`. Instale `E404-Kernel-Module-We
 - Banners ASCII de flash e CLI limpos mostrando apenas `E404` (sem `R6`/`R7`/`R8`); os READMEs exibem `media/e404_banner.jpg` (`1600x900`).
 - Redesign da WebUI `v8.0` com hero de banner, barra inferior liquid-glass, grade 2x2, temas carvão-sakura e rosa alabastro, linha do tempo de commits, `page-cluster` em 4 colunas, rótulos curtos em 12 idiomas e otimizações contra travamentos (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` e workflow de CI atualizados.
+- Corrigido o falso aviso de kernel antigo no `R8.0`: caminho KCAL alterado para `/sys/module/msm_drm/parameters` (fallback `msm_kcal_compat`), adicionado fallback `qti_haptics/parameters/vmax_mv_override` (`Auto` em `0`) e nós opcionais separados das checagens principais.
+- Ambos os ZIPs do kernel foram reduzidos de `31.85 MB` para `15.82 MB` (`-50.3%`), removendo cópias duplicadas `*-Image`/`*-dtb` e excluindo 5 binários do AnyKernel3 não usados no `vayu`. Quem já usa `R8.0` só precisa atualizar `E404-Kernel-Module-WebUI.zip`.
 
 Veja [README.md](../README.md) para histórico completo, comandos, sysfs e compilação.
 

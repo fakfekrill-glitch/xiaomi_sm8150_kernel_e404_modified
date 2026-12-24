@@ -46,6 +46,8 @@ Les deux ZIPs noyau embarquent WebUI `v8.0` dans `tools/`. Flashez `E404-Kernel-
 - Bannières ASCII de flash et CLI nettoyées pour afficher uniquement `E404` sans `R6`/`R7`/`R8` ; les README affichent `media/e404_banner.jpg` (`1600x900`).
 - Refonte WebUI `v8.0` avec bannière en haut, barre inférieure liquid-glass, grille 2x2, thèmes charbon-sakura et rose albâtre, chronologie de commits verticale, `page-cluster` sur 4 colonnes, libellés courts en 12 langues et optimisations anti-saccades (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` et workflow GitHub Actions mis à jour.
+- Fausse alerte d'ancien noyau corrigée sur `R8.0` : chemin KCAL passé à `/sys/module/msm_drm/parameters` (secours `msm_kcal_compat`), ajout de `qti_haptics/parameters/vmax_mv_override` (`Auto` à `0`) et séparation des nœuds optionnels des vérifications principales.
+- Taille des deux ZIPs noyau réduite de `31.85 MB` à `15.82 MB` (`-50.3%`) en supprimant les doublons `*-Image`/`*-dtb` et en excluant 5 binaires AnyKernel3 inutilisés sur `vayu`. Si `R8.0` est déjà installé, il suffit de mettre à jour `E404-Kernel-Module-WebUI.zip`.
 
 Historique complet, commandes internes, `sysfs` et compilation dans [README.md](../README.md).
 
