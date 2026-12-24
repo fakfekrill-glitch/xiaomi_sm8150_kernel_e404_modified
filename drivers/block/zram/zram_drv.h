@@ -50,6 +50,10 @@ enum zram_pageflags {
 	ZRAM_UNDER_WB,	/* page is under writeback */
 	ZRAM_HUGE,	/* Incompressible page */
 	ZRAM_IDLE,	/* not accessed page since last idle marking */
+#ifdef CONFIG_ZRAM_MULTI_COMP
+	ZRAM_RECOMP_PRI,	/* compressed with secondary algorithm */
+	ZRAM_RECOMP_SKIP,	/* skip future recompression attempts */
+#endif
 
 	__NR_ZRAM_PAGEFLAGS,
 };
@@ -88,12 +92,21 @@ struct zram_stats {
 	atomic64_t bd_reads;		/* no. of reads from backing device */
 	atomic64_t bd_writes;		/* no. of writes from backing device */
 #endif
+#ifdef CONFIG_ZRAM_MULTI_COMP
+	atomic64_t recomp_pages;
+	atomic64_t recomp_saved_bytes;
+	atomic64_t recomp_failed;
+#endif
 };
 
 struct zram {
 	struct zram_table_entry *table;
 	struct zs_pool *mem_pool;
 	struct zcomp *comp;
+#ifdef CONFIG_ZRAM_MULTI_COMP
+	struct zcomp *recomp;
+	char recomp_alg[CRYPTO_MAX_ALG_NAME];
+#endif
 	struct gendisk *disk;
 	/* Prevent concurrent execution of device init */
 	struct rw_semaphore init_lock;

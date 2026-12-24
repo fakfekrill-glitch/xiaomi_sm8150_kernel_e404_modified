@@ -1,0 +1,199 @@
+name: Build E404 Kernel (vayu)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main-susfs
+    tags:
+      - "R*"
+  pull_request:
+    branches:
+      - main-susfs
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  verify-webui:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate shell scripts and WebUI syntax
+        run: |
+          sh -n scripts/e404
+          sh -n scripts/e404_service.sh
+          python3 -m py_compile scripts/gen_update_json.py
+          node --check scripts/webui/app.js
+          node --check scripts/webui/i18n.js
+
+  build-kernel:
+    needs: verify-webui
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: BPF
+            defconfig: vayu-bpf_defconfig
+            zip_name: RE404-VAYU-ResukiSU-SuSFS-BPF.zip
+            prefix: VAYBPF
+          - variant: NON-BPF
+            defconfig: vayu_defconfig
+            zip_name: RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip
+            prefix: VAYU
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex git libelf-dev \
+            libssl-dev python3 zip zstd libncurses-dev
+
+      - name: Install Neutron Clang
+        run: |
+          mkdir -p "$HOME/toolchains/neutron-clang"
+          cd "$HOME/toolchains/neutron-clang"
+          curl -fsSL https://raw.githubusercontent.com/Neutron-Toolchains/antman/main/antman -o antman
+          chmod +x antman
+          ./antman -S=latest
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ matrix.variant }}-${{ github.sha }}
+          restore-keys: |
+            ccache-${{ matrix.variant }}-
+
+      - name: Compile kernel (${{ matrix.variant }})
+        env:
+          ARCH: arm64
+          SUBARCH: arm64
+          KBUILD_BUILD_USER: peter
+          KBUILD_BUILD_HOST: Arch
+          TZ: Asia/Jakarta
+        run: |
+          export PATH="$HOME/toolchains/neutron-clang/bin:$PATH"
+          make O=out "${{ matrix.defconfig }}"
+          make -j"$(nproc)" O=out \
+            CC="ccache clang" \
+            LD=ld.lld \
+            AR=llvm-ar \
+            NM=llvm-nm \
+            OBJCOPY=llvm-objcopy \
+            OBJDUMP=llvm-objdump \
+            STRIP=llvm-strip \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            LLVM=1 LLVM_IAS=1 \
+            Image dtbs dtb.img
+
+      - name: Package AnyKernel3 zip (${{ matrix.variant }})
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$RUNNER_TEMP/AnyKernel3"
+          AK3="$RUNNER_TEMP/AnyKernel3"
+          cp out/arch/arm64/boot/Image "$AK3/Image"
+          cp out/arch/arm64/boot/Image "$AK3/${{ matrix.prefix }}-Image"
+          cp out/arch/arm64/boot/dtb.img "$AK3/dtb"
+          cp out/arch/arm64/boot/dtb.img "$AK3/${{ matrix.prefix }}-dtb"
+          mkdir -p "$AK3/tools/webroot"
+          cp scripts/e404 "$AK3/tools/e404"
+          cp scripts/e404_service.sh "$AK3/tools/service.sh"
+          cp scripts/webui/* "$AK3/tools/webroot/"
+          chmod 0755 "$AK3/tools/e404" "$AK3/tools/service.sh"
+          sed -i 's/^device.name1=.*/device.name1=vayu/' "$AK3/anykernel.sh"
+          sed -i 's/^device.name2=.*/device.name2=/' "$AK3/anykernel.sh"
+          sed -i 's/^do.devicecheck=.*/do.devicecheck=1/' "$AK3/anykernel.sh"
+          (cd "$AK3" && zip -r9 "$GITHUB_WORKSPACE/${{ matrix.zip_name }}" META-INF/ tools/ anykernel.sh Image dtb "${{ matrix.prefix }}-Image" "${{ matrix.prefix }}-dtb")
+
+      - name: Upload kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-${{ matrix.variant }}
+          path: ${{ matrix.zip_name }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/R')
+    needs: build-kernel
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download kernel artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Build standalone WebUI module zip
+        run: |
+          mkdir -p mod/system/bin mod/webroot
+          cp scripts/e404 mod/system/bin/e404
+          cp scripts/e404_service.sh mod/service.sh
+          cp scripts/webui/* mod/webroot/
+          cat > mod/module.prop <<'EOF'
+          id=e404_cli
+          name=E404 Kernel Control & WebUI
+          version=v8.0
+          versionCode=80
+          author=Dalu Raziq Hidayatullah
+          description=BakaSU WebUI control panel and boot service for E404 Kernel (backend: /system/bin/e404).
+          updateJson=https://raw.githubusercontent.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/main-susfs/module_update.json
+          EOF
+          cat > mod/customize.sh <<'EOF'
+          #!/system/bin/sh
+          ui_print "- Installing E404 Kernel Control & WebUI (v8.0)..."
+          set_perm "$MODPATH/system/bin/e404" 0 0 0755
+          set_perm "$MODPATH/service.sh" 0 0 0755
+          set_perm "$MODPATH/action.sh" 0 0 0755
+          set_perm_recursive "$MODPATH/webroot" 0 0 0755 0644
+          ui_print "- Ready. Open the WebUI tab inside BakaSU / KernelSU Manager."
+          EOF
+          cat > mod/action.sh <<'EOF'
+          #!/system/bin/sh
+          exec /data/adb/modules/e404_cli/system/bin/e404
+          EOF
+          (cd mod && zip -r9 "$GITHUB_WORKSPACE/dist/E404-Kernel-Module-WebUI.zip" module.prop customize.sh action.sh service.sh system/bin/e404 webroot/)
+
+      - name: Generate SHA256SUMS.txt and update.json
+        run: |
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+          python3 scripts/gen_update_json.py \
+            --tag "${GITHUB_REF_NAME}" \
+            --name "E404 ${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --out dist/update.json \
+            dist/*.zip
+          cat > dist/module_update.json <<EOF
+          {
+            "version": "v8.0",
+            "versionCode": 80,
+            "zipUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/E404-Kernel-Module-WebUI.zip",
+            "changelog": "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main-susfs/README.md"
+          }
+          EOF
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+            dist/update.json
+            dist/module_update.json
+          generate_release_notes: true

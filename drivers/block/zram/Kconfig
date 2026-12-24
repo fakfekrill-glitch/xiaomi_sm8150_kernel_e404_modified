@@ -68,6 +68,14 @@ config ZRAM_WRITEBACK
 
 	 See Documentation/admin-guide/blockdev/zram.rst for more information.
 
+config ZRAM_MULTI_COMP
+	bool "Enable secondary recompression algorithm for zram"
+	depends on ZRAM
+	help
+	  Allow zram to recompress idle or huge pages with a secondary
+	  algorithm (for example lz4 primary, zstd secondary) via
+	  /sys/block/zramX/{recomp_algorithm,recompress,recomp_stat}.
+
 config ZRAM_MEMORY_TRACKING
 	bool "Track zRam block status"
 	depends on ZRAM && DEBUG_FS

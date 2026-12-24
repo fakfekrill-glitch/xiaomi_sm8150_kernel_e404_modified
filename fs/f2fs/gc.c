@@ -276,6 +276,19 @@ static unsigned int get_cb_cost(struct f2fs_sb_info *sbi, unsigned int segno)
 		age = 100 - div64_u64(100 * (mtime - sit_i->min_mtime),
 				sit_i->max_mtime - sit_i->min_mtime);
 
+	if (sbi->am.atgc_enabled) {
+		unsigned long long cur_time = get_mtime(sbi, false);
+		unsigned long long age_sec =
+			cur_time > mtime ? cur_time - mtime : 0;
+		unsigned int w = min_t(unsigned int, sbi->am.age_weight, 100);
+		unsigned int score = w * age + (100 - w) * (100 - u);
+
+		/* Penalize young non-empty segments so cold data is reclaimed first. */
+		if (age_sec < sbi->am.age_threshold && u > 0)
+			score /= 4;
+		return UINT_MAX - ((score * (100 - u)) / (100 + u));
+	}
+
 	return UINT_MAX - ((100 * (100 - u) * age) / (100 + u));
 }
 
@@ -1403,6 +1416,9 @@ void f2fs_build_gc_manager(struct f2fs_sb_info *sbi)
 	DIRTY_I(sbi)->v_ops = &default_v_ops;
 
 	sbi->gc_pin_file_threshold = DEF_GC_FAILED_PINNED_FILES;
+	sbi->am.atgc_enabled = test_opt(sbi, ATGC) ? 1 : 0;
+	sbi->am.age_weight = DEF_ATGC_AGE_WEIGHT;
+	sbi->am.age_threshold = DEF_ATGC_AGE_THRESHOLD;
 
 	/* give warm/cold data area from slower device */
 	if (f2fs_is_multi_device(sbi) && !__is_large_section(sbi))

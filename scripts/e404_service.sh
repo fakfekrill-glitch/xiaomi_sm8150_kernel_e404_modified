@@ -56,6 +56,15 @@ P_BATT_PROFILE=""
 P_BATT_CAP_MAH=""
 P_KGSL_ZERO=""
 P_FILE_SYNC=""
+P_BG_BLOCKLIST=""
+P_IO_SCHED=""
+P_IO_RA_KB=""
+P_IO_NR_REQ=""
+P_VIB_VMAX_MV=""
+P_FAS_BOOST_MS=""
+P_FAS_BIG_PRIME=""
+P_F2FS_ATGC_EN=""
+P_F2FS_ATGC_W=""
 
 while IFS='=' read -r _k _v || [ -n "$_k" ]; do
     case "$_k" in
@@ -88,6 +97,15 @@ while IFS='=' read -r _k _v || [ -n "$_k" ]; do
         BATT_CAP_MAH) P_BATT_CAP_MAH="$_v" ;;
         KGSL_SKIP_ZERO) P_KGSL_ZERO="$_v" ;;
         FILE_SYNC) P_FILE_SYNC="$_v" ;;
+        BG_BLOCKLIST) P_BG_BLOCKLIST="$_v" ;;
+        IO_SCHED) P_IO_SCHED="$_v" ;;
+        IO_RA_KB) P_IO_RA_KB="$_v" ;;
+        IO_NR_REQ) P_IO_NR_REQ="$_v" ;;
+        VIB_VMAX_MV) P_VIB_VMAX_MV="$_v" ;;
+        FAS_BOOST_MS) P_FAS_BOOST_MS="$_v" ;;
+        FAS_BIG_PRIME) P_FAS_BIG_PRIME="$_v" ;;
+        F2FS_ATGC_EN) P_F2FS_ATGC_EN="$_v" ;;
+        F2FS_ATGC_W) P_F2FS_ATGC_W="$_v" ;;
     esac
 done < "$CONF"
 
@@ -231,4 +249,48 @@ esac
 
 case "$P_FILE_SYNC" in
     0|1) /system/bin/sh "$E404_BIN" fsync "$P_FILE_SYNC" >/dev/null 2>&1 || true ;;
+esac
+
+if [ "$P_BG_BLOCKLIST" = "__EMPTY__" ]; then
+    /system/bin/sh "$E404_BIN" bgblock clear >/dev/null 2>&1 || true
+elif [ -n "$P_BG_BLOCKLIST" ]; then
+    /system/bin/sh "$E404_BIN" bgblock "$P_BG_BLOCKLIST" >/dev/null 2>&1 || true
+fi
+
+case "$P_IO_SCHED" in
+    ''|*[!a-zA-Z0-9_-]*) ;;
+    *) /system/bin/sh "$E404_BIN" io sched "$P_IO_SCHED" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_IO_RA_KB" in
+    ''|*[!0-9]*) ;;
+    *) /system/bin/sh "$E404_BIN" io ra "$P_IO_RA_KB" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_IO_NR_REQ" in
+    ''|*[!0-9]*) ;;
+    *) /system/bin/sh "$E404_BIN" io nr "$P_IO_NR_REQ" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_VIB_VMAX_MV" in
+    ''|*[!0-9]*) ;;
+    *) /system/bin/sh "$E404_BIN" vib "$P_VIB_VMAX_MV" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_FAS_BOOST_MS" in
+    ''|*[!0-9]*) ;;
+    *) /system/bin/sh "$E404_BIN" fastune boost_ms "$P_FAS_BOOST_MS" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_FAS_BIG_PRIME" in
+    0|1) /system/bin/sh "$E404_BIN" fastune big_prime "$P_FAS_BIG_PRIME" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_F2FS_ATGC_EN" in
+    0|1) /system/bin/sh "$E404_BIN" f2fs_atgc enable "$P_F2FS_ATGC_EN" >/dev/null 2>&1 || true ;;
+esac
+
+case "$P_F2FS_ATGC_W" in
+    ''|*[!0-9]*) ;;
+    *) /system/bin/sh "$E404_BIN" f2fs_atgc weight "$P_F2FS_ATGC_W" >/dev/null 2>&1 || true ;;
 esac

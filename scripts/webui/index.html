@@ -13,75 +13,60 @@
   <a href="#main-content" class="skip-link" data-i18n="skipToMain">Skip to main content</a>
 
   <div class="app-shell">
-    <!-- Liquid Glass Floating Header Chrome (1 of 2 glass elements per R-10) -->
-    <header class="liquid-chrome">
-      <div class="header-top">
-        <div class="brand-block">
-          <div class="brand-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 7h16M4 12h10M4 17h16"/>
-              <circle cx="18" cy="12" r="2.2"/>
-            </svg>
-          </div>
-          <div class="brand-copy">
-            <h1 class="brand-title">E404 Kernel <span class="ver-tag">R7</span></h1>
-            <p class="brand-sub" id="device-subtitle">POCO X3 Pro (vayu)</p>
-          </div>
-        </div>
+    <!-- Edge-to-edge rounded hero with banner backdrop (inspired by Vector header layout) -->
+    <header class="vector-hero">
+      <img src="banner.jpg" alt="E404 Kernel POCO X3 Pro vayu" width="1120" height="630" fetchpriority="high" decoding="async" class="vector-hero-img">
+      <div class="vector-hero-scrim" aria-hidden="true"></div>
 
-        <div class="header-actions">
-          <button type="button" id="btn-theme" class="chrome-btn" aria-pressed="true" aria-label="Switch to light mode">
-            <span class="theme-icon" id="theme-icon" aria-hidden="true"></span>
-            <span id="theme-label">Dark</span>
-          </button>
-
-          <label for="lang-select" class="sr-only" data-i18n="languageLabel">Language</label>
-          <select id="lang-select" class="chrome-select" aria-label="Language">
-            <option value="en">EN</option>
-            <option value="id">ID</option>
-            <option value="ms">MS</option>
-            <option value="zh">中文</option>
-            <option value="ja">日本語</option>
-            <option value="ru">RU</option>
-            <option value="es">ES</option>
-            <option value="pt">PT</option>
-            <option value="tr">TR</option>
-            <option value="vi">VI</option>
-            <option value="de">DE</option>
-            <option value="fr">FR</option>
-          </select>
-
-          <button type="button" id="btn-live" class="chrome-btn" aria-pressed="true" data-i18n="liveOn">Live</button>
-          <button type="button" id="btn-refresh" class="chrome-btn chrome-btn-icon" aria-label="Refresh telemetry" title="Refresh">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
-              <path d="M21 3v6h-6"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="meta-strip">
-        <span class="meta-chip" id="chip-root" data-tone="neutral">...</span>
-        <span class="meta-chip" id="chip-selinux" data-tone="neutral">SELinux: ...</span>
-        <span class="meta-chip mono" id="chip-uptime">Up: ...</span>
-      </div>
-
-      <nav class="ios-seg-tabs" role="tablist" aria-label="Control sections">
-        <button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview" tabindex="0" class="seg-tab" data-i18n="tabOverview">Overview</button>
-        <button type="button" role="tab" id="tab-network" aria-selected="false" aria-controls="panel-network" tabindex="-1" class="seg-tab" data-i18n="tabNetwork">Network</button>
-        <button type="button" role="tab" id="tab-power" aria-selected="false" aria-controls="panel-power" tabindex="-1" class="seg-tab" data-i18n="tabPower">Power</button>
-        <button type="button" role="tab" id="tab-display" aria-selected="false" aria-controls="panel-display" tabindex="-1" class="seg-tab" data-i18n="tabDisplay">Display</button>
-        <button type="button" role="tab" id="tab-benchmark" aria-selected="false" aria-controls="panel-benchmark" tabindex="-1" class="seg-tab" data-i18n="tabBenchmark">Benchmark</button>
-        <button type="button" role="tab" id="tab-updates" aria-selected="false" aria-controls="panel-updates" tabindex="-1" class="seg-tab">
-          <span data-i18n="tabUpdates">Updates</span><span class="tab-update-dot" id="tab-update-dot" aria-hidden="true" hidden></span>
+      <div class="vector-hero-side">
+        <button type="button" id="btn-theme" class="hero-icon-btn" aria-pressed="true" aria-label="Switch to light mode">
+          <span class="theme-icon" id="theme-icon" aria-hidden="true"></span>
+          <span id="theme-label" class="sr-only">Dark</span>
         </button>
-      </nav>
+
+        <label for="lang-select" class="sr-only" data-i18n="languageLabel">Language</label>
+        <select id="lang-select" class="hero-lang-select" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="id">ID</option>
+          <option value="ms">MS</option>
+          <option value="zh">中文</option>
+          <option value="ja">日本語</option>
+          <option value="ru">RU</option>
+          <option value="es">ES</option>
+          <option value="pt">PT</option>
+          <option value="tr">TR</option>
+          <option value="vi">VI</option>
+          <option value="de">DE</option>
+          <option value="fr">FR</option>
+        </select>
+
+        <button type="button" id="btn-live" class="hero-live-btn" aria-pressed="true" data-i18n="liveOn">Live</button>
+      </div>
+
+      <div class="vector-hero-content">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 14 7 14 10 6 14 18 17 11 21 11"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1 class="brand-title">E404 Kernel <span class="ver-tag" id="brand-ver-tag">v8.0</span></h1>
+          <p class="brand-sub" id="device-subtitle">POCO X3 Pro (vayu)</p>
+        </div>
+      </div>
     </header>
 
     <main id="main-content" tabindex="-1">
       <div id="preview-banner" class="notice-banner" hidden>
         <p id="preview-banner-text" data-i18n="previewNotice">No root bridge detected. Showing sample read-only values.</p>
+      </div>
+
+      <div id="compat-banner" class="notice-banner compat-banner" role="alert" hidden>
+        <div class="compat-banner-copy">
+          <strong class="compat-banner-title" id="compat-banner-title" data-i18n="compatOldTitle">Older kernel detected</strong>
+          <p class="compat-banner-desc" id="compat-banner-desc"></p>
+        </div>
+        <button type="button" id="btn-compat-open-updates" class="ios-btn ios-btn-secondary compat-banner-btn" data-i18n="compatBannerBtn">Check updates</button>
       </div>
 
       <div id="update-alert-banner" class="update-alert-banner" hidden>
@@ -94,6 +79,40 @@
 
       <!-- OVERVIEW TAB -->
       <section id="panel-overview" role="tabpanel" aria-labelledby="tab-overview" class="panel-stack">
+        <div class="quick-actions-wrap">
+          <div class="quick-actions-grid">
+            <button type="button" id="btn-qa-check" class="qa-card">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+              </svg>
+              <span data-i18n="runCheckBtn">Run check</span>
+            </button>
+            <button type="button" id="btn-qa-export" class="qa-card">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>
+              </svg>
+              <span data-i18n="exportDiagBtn">Export log</span>
+            </button>
+            <button type="button" id="btn-qa-updates" class="qa-card">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+              </svg>
+              <span data-i18n="tabUpdates">Updates</span>
+            </button>
+            <button type="button" id="btn-refresh" class="qa-card" aria-label="Refresh telemetry" title="Refresh">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>
+              </svg>
+              <span data-i18n="refresh">Refresh</span>
+            </button>
+          </div>
+          <div class="meta-strip">
+            <span class="meta-chip" id="chip-root" data-tone="neutral">...</span>
+            <span class="meta-chip" id="chip-selinux" data-tone="neutral">SELinux: ...</span>
+            <span class="meta-chip mono" id="chip-uptime">Up: ...</span>
+          </div>
+        </div>
+
         <div class="section-wrap">
           <div class="section-header-row">
             <h2 class="section-label" data-i18n="telemetryTitle">System monitor</h2>
@@ -310,6 +329,29 @@
                 <span class="sr-only switch-state-sr">OFF</span>
               </button>
             </div>
+
+            <div class="row-divider" aria-hidden="true"></div>
+
+            <div class="inset-row">
+              <div class="row-copy">
+                <span class="row-title" id="lbl-fas-bp" data-i18n="fasBigPrimeTitle">FAS Big/Prime boost</span>
+                <span class="row-sub" id="desc-fas-bp" data-i18n="fasBigPrimeDesc">Allows touch input boost to raise Big and Prime cluster clocks.</span>
+              </div>
+              <button type="button" role="switch" id="sw-fas-bp" aria-checked="true" aria-labelledby="lbl-fas-bp" aria-describedby="desc-fas-bp" class="ios-switch">
+                <span class="switch-knob"></span>
+                <span class="sr-only switch-state-sr">ON</span>
+              </button>
+            </div>
+
+            <div class="row-divider" aria-hidden="true"></div>
+
+            <div class="inset-row-block">
+              <div class="rgb-row">
+                <label for="rng-fas-ms" class="rgb-label" data-i18n="fasBoostMsLabel">Boost ms</label>
+                <input type="range" id="rng-fas-ms" min="0" max="250" step="10" value="50">
+                <span class="mono rgb-num" id="num-fas-ms">50ms</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -326,6 +368,11 @@
               <button type="button" class="pill-btn zram-btn" data-zram="lzo-rle" aria-pressed="false">lzo-rle</button>
             </div>
             <p class="zram-stat-line mono" id="val-zram-stat">ZRAM: --</p>
+            <p class="zram-stat-line mono" id="val-zram-recomp" data-i18n="zramRecompUnavailable">Secondary recompression needs E404 R8+.</p>
+            <div class="action-row">
+              <button type="button" id="btn-zram-recomp-idle" class="ios-btn ios-btn-secondary" data-i18n="zramRecompIdleBtn">Recompress idle</button>
+              <button type="button" id="btn-zram-recomp-huge" class="ios-btn ios-btn-secondary" data-i18n="zramRecompHugeBtn">Recompress huge</button>
+            </div>
 
             <div class="rgb-stack">
               <div class="rgb-row">
@@ -358,7 +405,7 @@
             <span class="status-pill mono" id="badge-ov-update" data-tone="neutral">...</span>
           </div>
           <div class="inset-group group-pad">
-            <p class="row-title mono" id="val-ov-update-main">Installed: E404 R7 | GitHub: Checking...</p>
+            <p class="row-title mono" id="val-ov-update-main">Installed: E404 | GitHub: Checking...</p>
             <p class="micro-note" id="val-ov-update-sub" data-i18n="updOverviewLoading">Checking GitHub for the latest release...</p>
             <div class="action-row">
               <button type="button" id="btn-ov-open-updates" class="ios-btn ios-btn-secondary" data-i18n="updOpenSectionBtn">Open updates</button>
@@ -457,6 +504,18 @@
             </div>
 
             <div class="row-divider" aria-hidden="true"></div>
+            <div class="inset-row">
+              <div class="row-copy">
+                <span class="row-title" id="lbl-pausechg" data-i18n="pauseChgTitle">Pause charging (bypass)</span>
+                <span class="row-sub" id="desc-pausechg" data-i18n="pauseChgDesc">Writes input_suspend=1 to pause battery charging right away. Resets to off on reboot.</span>
+              </div>
+              <button type="button" role="switch" id="sw-pausechg" aria-checked="false" aria-labelledby="lbl-pausechg" aria-describedby="desc-pausechg" class="ios-switch">
+                <span class="switch-knob"></span>
+                <span class="sr-only switch-state-sr">OFF</span>
+              </button>
+            </div>
+
+            <div class="row-divider" aria-hidden="true"></div>
 
             <div class="inset-row-block">
               <div class="control-head-inline">
@@ -501,14 +560,66 @@
 
         <div class="section-wrap">
           <div class="section-header-row">
+            <h2 class="section-label" data-i18n="ioTitle">Storage I/O &amp; F2FS ATGC</h2>
+            <span class="mono quiet-badge" id="val-io-badge">--</span>
+          </div>
+          <div class="inset-group group-pad">
+            <p class="group-caption" data-i18n="ioDesc">Tunes /sys/block/sda queue and age-threshold garbage collection on /data.</p>
+            <div class="pill-wrap" id="io-sched-group" role="group" aria-label="I/O scheduler"></div>
+            <div class="bench-controls">
+              <div class="bench-field">
+                <label for="sel-io-ra" class="bench-field-label" data-i18n="ioRaLabel">Read-ahead (KB)</label>
+                <select id="sel-io-ra" class="chrome-select bench-select">
+                  <option value="128">128 KB</option>
+                  <option value="256">256 KB</option>
+                  <option value="512">512 KB</option>
+                  <option value="1024">1024 KB</option>
+                  <option value="2048">2048 KB</option>
+                </select>
+              </div>
+              <div class="bench-field">
+                <label for="sel-io-nr" class="bench-field-label" data-i18n="ioNrLabel">Queue depth</label>
+                <select id="sel-io-nr" class="chrome-select bench-select">
+                  <option value="64">64</option>
+                  <option value="128">128</option>
+                  <option value="256">256</option>
+                  <option value="512">512</option>
+                </select>
+              </div>
+            </div>
+            <button type="button" id="btn-io-apply" class="ios-btn ios-btn-primary" data-i18n="ioApplyBtn">Apply I/O</button>
+
+            <div class="row-divider" aria-hidden="true"></div>
+
+            <div class="inset-row adv-row">
+              <div class="row-copy">
+                <span class="row-title" id="lbl-atgc" data-i18n="atgcTitle">F2FS ATGC</span>
+                <span class="row-sub" id="desc-atgc" data-i18n="atgcDesc">Prioritizes older, colder segments during background GC. Needs E404 R8+.</span>
+              </div>
+              <button type="button" role="switch" id="sw-atgc" aria-checked="false" aria-labelledby="lbl-atgc" aria-describedby="desc-atgc" class="ios-switch">
+                <span class="switch-knob"></span>
+                <span class="sr-only switch-state-sr">OFF</span>
+              </button>
+            </div>
+            <div class="rgb-row">
+              <label for="rng-atgc-w" class="rgb-label" data-i18n="atgcWeightLabel">Age weight</label>
+              <input type="range" id="rng-atgc-w" min="0" max="100" step="5" value="60">
+              <span class="mono rgb-num" id="num-atgc-w">60</span>
+            </div>
+            <button type="button" id="btn-atgc-apply" class="ios-btn ios-btn-secondary" data-i18n="atgcApplyBtn">Apply ATGC</button>
+          </div>
+        </div>
+
+        <div class="section-wrap">
+          <div class="section-header-row">
             <h2 class="section-label" data-i18n="battTitle">Battery profile</h2>
-            <span class="mono quiet-badge" id="badge-batt-prof">6000 mAh | Auto</span>
+            <span class="mono quiet-badge" id="badge-batt-prof">5160 mAh | Auto</span>
           </div>
           <div class="inset-group group-pad">
             <p class="group-caption" data-i18n="battDesc">Selects the battery capacity profile or overrides reported charge_full / charge_full_design in mAh.</p>
             <div class="ios-seg-control" id="batt-profile-group" role="group" aria-label="Battery profile">
-              <button type="button" class="seg-choice batt-prof-btn" data-batt-prof="0" aria-pressed="false" data-i18n="battProf5160">5160 mAh</button>
-              <button type="button" class="seg-choice batt-prof-btn" data-batt-prof="1" aria-pressed="true" data-i18n="battProf6000">6000 mAh</button>
+              <button type="button" class="seg-choice batt-prof-btn" data-batt-prof="0" aria-pressed="true" data-i18n="battProf5160">5160 mAh</button>
+              <button type="button" class="seg-choice batt-prof-btn" data-batt-prof="1" aria-pressed="false" data-i18n="battProf6000">6000 mAh</button>
               <button type="button" class="seg-choice batt-prof-btn" data-batt-prof="2" aria-pressed="false" data-i18n="battProf6500">6500 mAh</button>
             </div>
             <div class="batt-cap-row">
@@ -546,6 +657,10 @@
                 <button type="button" id="btn-boot-save" class="ios-btn ios-btn-primary" data-i18n="saveBootBtn">Save settings</button>
                 <button type="button" id="btn-boot-clear" class="ios-btn ios-btn-danger" data-i18n="clearBootBtn">Clear boot config</button>
               </div>
+              <div class="action-row">
+                <button type="button" id="btn-boot-backup" class="ios-btn ios-btn-secondary" data-i18n="backupBootBtn">Backup</button>
+                <button type="button" id="btn-boot-restore" class="ios-btn ios-btn-secondary" data-i18n="restoreBootBtn">Restore</button>
+              </div>
             </div>
           </div>
         </div>
@@ -576,6 +691,19 @@
                 <span class="switch-knob"></span>
                 <span class="sr-only switch-state-sr">OFF</span>
               </button>
+            </div>
+            <div class="row-divider" aria-hidden="true"></div>
+            <div class="inset-row-block">
+              <div class="control-head-inline">
+                <label for="rng-vib" class="row-title" data-i18n="vibTitle">Vibration strength (vmax_mv)</label>
+                <span class="mono quiet-badge" id="val-vib-badge">-- mV</span>
+              </div>
+              <p class="row-sub" data-i18n="vibDesc">Adjusts LDO vibrator voltage (1504 to 3544 mV).</p>
+              <div class="rgb-row">
+                <input type="range" id="rng-vib" min="1504" max="3544" step="8" value="2800" aria-label="Vibration voltage in millivolts">
+                <span class="mono rgb-num" id="num-vib">2800</span>
+              </div>
+              <button type="button" id="btn-vib-apply" class="ios-btn ios-btn-secondary" data-i18n="vibApplyBtn">Apply mV</button>
             </div>
           </div>
         </div>
@@ -695,6 +823,16 @@
                     <span class="switch-knob"></span>
                     <span class="sr-only switch-state-sr">ON</span>
                   </button>
+                </div>
+                <div class="row-divider adv-divider" aria-hidden="true"></div>
+                <div class="inset-row-block adv-row">
+                  <label for="inp-bg-block" class="row-title" data-i18n="bgBlockTitle">Background blocklist</label>
+                  <p class="row-sub" data-i18n="bgBlockDesc">Comma-separated task comm names passed to /sys/kernel/e404/bg_blocklist.</p>
+                  <input type="text" id="inp-bg-block" class="text-input mono" maxlength="255" autocomplete="off" spellcheck="false" data-i18n-placeholder="bgBlockPlaceholder" placeholder="com.example.app,com.other.app">
+                  <div class="action-row">
+                    <button type="button" id="btn-bg-block-apply" class="ios-btn ios-btn-primary" data-i18n="bgBlockApply">Save list</button>
+                    <button type="button" id="btn-bg-block-clear" class="ios-btn ios-btn-secondary" data-i18n="bgBlockClear">Clear list</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -859,7 +997,7 @@
             <dl class="spec-grid">
               <div class="spec-cell">
                 <dt data-i18n="updInstalledLabel">Installed</dt>
-                <dd class="mono" id="val-upd-installed">E404 R7 (4.19.404R)</dd>
+                <dd class="mono" id="val-upd-installed">E404 (4.19.404R)</dd>
               </div>
               <div class="spec-cell">
                 <dt data-i18n="updVariantLabel">Variant / module</dt>
@@ -946,9 +1084,62 @@
     </main>
 
     <footer class="app-footer">
-      <p>E404 Kernel R7 | Maintainer: Dalu Raziq Hidayatullah</p>
+      <p>E404 Kernel Control v8.0 | Maintainer: Dalu Raziq Hidayatullah</p>
     </footer>
   </div>
+
+  <!-- Liquid Glass surface 1 of 2: fixed bottom navigation dock (R-10) -->
+  <nav class="bottom-nav liquid-chrome" role="tablist" aria-label="Control sections">
+    <button type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview" tabindex="0" class="bnav-tab">
+      <span class="bnav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+        </svg>
+      </span>
+      <span class="bnav-label" data-i18n="tabOverview">Home</span>
+    </button>
+    <button type="button" role="tab" id="tab-network" aria-selected="false" aria-controls="panel-network" tabindex="-1" class="bnav-tab">
+      <span class="bnav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>
+        </svg>
+      </span>
+      <span class="bnav-label" data-i18n="tabNetwork">Network</span>
+    </button>
+    <button type="button" role="tab" id="tab-power" aria-selected="false" aria-controls="panel-power" tabindex="-1" class="bnav-tab">
+      <span class="bnav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><path d="M11 9.5 8.5 12h3L10 14.5"/>
+        </svg>
+      </span>
+      <span class="bnav-label" data-i18n="tabPower">Power</span>
+    </button>
+    <button type="button" role="tab" id="tab-display" aria-selected="false" aria-controls="panel-display" tabindex="-1" class="bnav-tab">
+      <span class="bnav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+        </svg>
+      </span>
+      <span class="bnav-label" data-i18n="tabDisplay">Display</span>
+    </button>
+    <button type="button" role="tab" id="tab-benchmark" aria-selected="false" aria-controls="panel-benchmark" tabindex="-1" class="bnav-tab">
+      <span class="bnav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/>
+        </svg>
+      </span>
+      <span class="bnav-label" data-i18n="tabBenchmark">Bench</span>
+    </button>
+    <button type="button" role="tab" id="tab-updates" aria-selected="false" aria-controls="panel-updates" tabindex="-1" class="bnav-tab">
+      <span class="bnav-pill" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>
+        </svg>
+        <span class="tab-update-dot" id="tab-update-dot" aria-hidden="true" hidden></span>
+      </span>
+      <span class="bnav-label" data-i18n="tabUpdates">Updates</span>
+    </button>
+  </nav>
 
   <!-- Liquid Glass Floating Feedback Toast (2 of 2 glass elements per R-10) -->
   <div id="status-region" aria-live="polite" aria-atomic="true">

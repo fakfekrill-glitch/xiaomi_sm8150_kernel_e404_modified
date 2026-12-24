@@ -135,7 +135,7 @@ show_usage() {
     printf '%s\n' \
         "" \
         "${C} ╔════════════════════════════════════════════════════════╗${N}" \
-        "${C} ║${N}  ${W}E404 KERNEL CLI FETCH (R7)${N}                            ${C}║${N}" \
+        "${C} ║${N}  ${W}E404 KERNEL CLI${N}                                       ${C}║${N}" \
         "${C} ║${N}  Maintainer : ${G}Dalu Raziq Hidayatullah${N}                  ${C}║${N}" \
         "${C} ╚════════════════════════════════════════════════════════╝${N}" \
         " ${W}Usage:${N}" \
@@ -156,6 +156,14 @@ show_usage() {
         "   e404 fas [0|1]          Show or toggle Frame Aware Scaling (FAS)" \
         "   e404 game [0|1]         Show or toggle Novatek gaming touch mode" \
         "   e404 batt [profile|cap] Battery profile (0|1|2) or custom mAh (0|2000-10000)" \
+        "   e404 bgblock [show|clear|csv] Manage background comm blocklist" \
+        "   e404 io [sched|ra|nr]   UFS sda scheduler, read_ahead_kb, nr_requests" \
+        "   e404 vib [1504-3544]    Show or set vibrator vmax_mv" \
+        "   e404 fastune [boost_ms|big_prime] Tune FAS input boost" \
+        "   e404 pausechg [0|1]     Manual pause/bypass charging (not saved)" \
+        "   e404 zram_recomp [status|idle|huge|all] Secondary ZRAM recompression" \
+        "   e404 f2fs_atgc [enable|weight|threshold] F2FS ATGC victim scoring" \
+        "   e404 backup|restore     Backup or restore /data/adb/e404_boot.conf" \
         "   e404 kgsl_zero [0|1]    Show or toggle KGSL skip buffer zeroing" \
         "   e404 fsync [0|1]        Show or toggle kernel file_sync" \
         "   e404 export_diag        Save diagnostics report to Download/" \
@@ -1078,11 +1086,11 @@ render_fetch() {
 
     printf '%s\n' \
         "" \
-        "${Y}  ____  _  _    ___   _  _   ${N} ${C}E404 KERNEL FETCH (R7)${N}" \
-        "${Y}"' | ___|| || |  / _ \ | || |  '"${N} ${W}Credit  :${N} ${G}Dalu Raziq Hidayatullah${N}" \
-        "${Y}"' |  _| | || |_| | | || || |_ '"${N} ${W}Device  :${N} ${MODEL} (${CODENAME})" \
-        "${Y}"' | |___|__   _| |_| ||__   _|'"${N} ${W}OS      :${N} Android ${ANDROID_VER:-N/A} | ${W}Kernel:${N} ${KERNEL_VER}" \
-        "${Y}"' |____|   |_|  \___/    |_|  '"${N} ${W}Runtime :${N} Up ${UPTIME_STR} | SELinux: ${SE_STATE}" \
+        "${Y}  _____  _  _    ___   _  _  ${N} ${C}E404 KERNEL FETCH${N}" \
+        "${Y}"' | ____|| || |  / _ \ | || | '"${N} ${W}Credit  :${N} ${G}Dalu Raziq Hidayatullah${N}" \
+        "${Y}"' |  _|  | || |_| | | || || |_'"${N} ${W}Device  :${N} ${MODEL} (${CODENAME})" \
+        "${Y}"' | |___ |__   _| |_| ||__   _|'"${N} ${W}OS     :${N} Android ${ANDROID_VER:-N/A} | ${W}Kernel:${N} ${KERNEL_VER}" \
+        "${Y}"' |_____|   |_|  \___/    |_| '"${N} ${W}Runtime :${N} Up ${UPTIME_STR} | SELinux: ${SE_STATE}" \
         "${C} ═════════════════════════════════════════════════════════════${N}" \
         "  ${W}CPU      :${N} ${CPU_PCT} (${F0}/${F4}/${F7} MHz) | FAS: ${FAS_STR}${GAME_STR}" \
         "  ${W}GPU      :${N} ${GPU_STR}${GPU_EXT}" \
@@ -1807,6 +1815,291 @@ handle_fsync() {
     printf 'file_sync set: %s\n' "$_val"
 }
 
+find_vib_node() {
+    for _vn in \
+        /sys/class/leds/vibrator/vmax_mv \
+        /sys/devices/platform/soc/*vibrator*/leds/vibrator/vmax_mv \
+        /sys/devices/platform/soc/*vib*/leds/vibrator/vmax_mv \
+        /sys/class/timed_output/vibrator/vmax_mv; do
+        [ -e "$_vn" ] && { printf '%s' "$_vn"; return 0; }
+    done
+    return 1
+}
+
+find_f2fs_data_dir() {
+    _dev=$(awk '$2 == "/data" && $3 == "f2fs" { print $1; exit }' /proc/mounts 2>/dev/null)
+    if [ -n "$_dev" ]; then
+        _real=$(readlink -f "$_dev" 2>/dev/null || echo "$_dev")
+        _base="${_real##*/}"
+        if [ -d "/sys/fs/f2fs/$_base" ]; then
+            printf '%s' "/sys/fs/f2fs/$_base"
+            return 0
+        fi
+    fi
+    for _fd in /sys/fs/f2fs/*; do
+        [ -e "$_fd/atgc_enable" ] && { printf '%s' "$_fd"; return 0; }
+    done
+    for _fd in /sys/fs/f2fs/*; do
+        [ -d "$_fd" ] && [ "${_fd##*/}" != "features" ] && { printf '%s' "$_fd"; return 0; }
+    done
+    return 1
+}
+
+find_export_dir() {
+    for _d in /sdcard/Download /storage/emulated/0/Download /data/local/tmp; do
+        if [ -d "$_d" ] && [ -w "$_d" ]; then
+            printf '%s' "$_d"
+            return 0
+        fi
+    done
+    return 1
+}
+
+handle_bgblock() {
+    _node="/sys/kernel/e404/bg_blocklist"
+    [ -e "$_node" ] || { printf 'bg_blocklist node missing\n' >&2; return 1; }
+    case "$1" in
+        ""|show|status)
+            printf 'bg_blocklist: %s\n' "$(read_val "$_node")"
+            return 0
+            ;;
+        clear|none|off)
+            if printf '' > "$_node" 2>/dev/null; then
+                printf 'bg_blocklist cleared\n'
+                return 0
+            fi
+            printf 'Failed to clear bg_blocklist\n' >&2
+            return 1
+            ;;
+    esac
+    _list="$1"
+    [ "${#_list}" -le 255 ] || { printf 'bg_blocklist too long (max 255 chars)\n' >&2; return 1; }
+    case "$_list" in
+        *[!a-zA-Z0-9._,-]*) printf 'Invalid characters in bg_blocklist\n' >&2; return 1 ;;
+    esac
+    if printf '%s' "$_list" > "$_node" 2>/dev/null; then
+        printf 'bg_blocklist set: %s\n' "$_list"
+        return 0
+    fi
+    printf 'Failed to write bg_blocklist\n' >&2
+    return 1
+}
+
+handle_io() {
+    _q="/sys/block/sda/queue"
+    case "$1" in
+        ""|status)
+            printf 'IO: sched=%s | ra=%sKB | nr=%s\n' \
+                "$(extract_comp_algo "$_q/scheduler" || echo N/A)" \
+                "$(read_val "$_q/read_ahead_kb" || echo N/A)" \
+                "$(read_val "$_q/nr_requests" || echo N/A)"
+            ;;
+        sched|scheduler)
+            [ -n "$2" ] || { printf 'Usage: e404 io sched <alg>\n' >&2; return 1; }
+            case "$2" in ''|*[!a-zA-Z0-9_-]*) printf 'Invalid scheduler: %s\n' "$2" >&2; return 1 ;; esac
+            _avail=$(cat "$_q/scheduler" 2>/dev/null)
+            case " $_avail " in
+                *" $2 "*|*" [$2] "*)
+                    write_node "$_q/scheduler" "$2" "I/O Scheduler" || return 1
+                    printf 'I/O scheduler set: %s\n' "$2"
+                    ;;
+                *)
+                    printf 'Scheduler not available: %s (%s)\n' "$2" "$_avail" >&2
+                    return 1
+                    ;;
+            esac
+            ;;
+        ra|read_ahead|read_ahead_kb)
+            case "$2" in ''|*[!0-9]*) printf 'Invalid read_ahead_kb: %s (64-4096)\n' "$2" >&2; return 1 ;; esac
+            if [ "$2" -lt 64 ] || [ "$2" -gt 4096 ]; then
+                printf 'read_ahead_kb out of range (64-4096): %s\n' "$2" >&2
+                return 1
+            fi
+            write_node "$_q/read_ahead_kb" "$2" "UFS read_ahead_kb" || return 1
+            printf 'UFS read_ahead_kb set: %s\n' "$2"
+            ;;
+        nr|nr_requests)
+            case "$2" in ''|*[!0-9]*) printf 'Invalid nr_requests: %s (16-1024)\n' "$2" >&2; return 1 ;; esac
+            if [ "$2" -lt 16 ] || [ "$2" -gt 1024 ]; then
+                printf 'nr_requests out of range (16-1024): %s\n' "$2" >&2
+                return 1
+            fi
+            write_node "$_q/nr_requests" "$2" "UFS nr_requests" || return 1
+            printf 'UFS nr_requests set: %s\n' "$2"
+            ;;
+        *)
+            printf 'Usage: e404 io [status | sched <alg> | ra <64-4096> | nr <16-1024>]\n' >&2
+            return 1
+            ;;
+    esac
+}
+
+handle_vib() {
+    _vn=$(find_vib_node) || { printf 'vibrator vmax_mv node missing\n' >&2; return 1; }
+    if [ -z "$1" ]; then
+        printf 'Vibrator vmax_mv: %s mV\n' "$(read_val "$_vn")"
+        return 0
+    fi
+    case "$1" in ''|*[!0-9]*) printf 'Invalid vmax_mv: %s (1504-3544)\n' "$1" >&2; return 1 ;; esac
+    if [ "$1" -lt 1504 ] || [ "$1" -gt 3544 ]; then
+        printf 'vmax_mv out of range (1504-3544): %s\n' "$1" >&2
+        return 1
+    fi
+    write_node "$_vn" "$1" "Vibrator vmax_mv" || return 1
+    printf 'Vibrator vmax_mv set: %s mV\n' "$1"
+}
+
+handle_fastune() {
+    _fdir="/sys/module/fas/parameters"
+    case "$1" in
+        ""|status)
+            printf 'FAS: boost_ms=%s | big_prime=%s\n' \
+                "$(read_val "$_fdir/fas_input_boost_ms" || echo N/A)" \
+                "$(read_val "$_fdir/fas_big_prime_boost" || echo N/A)"
+            ;;
+        boost_ms|ms)
+            case "$2" in ''|*[!0-9]*) printf 'Invalid boost_ms: %s (0-500)\n' "$2" >&2; return 1 ;; esac
+            [ "$2" -le 500 ] || { printf 'boost_ms out of range (0-500): %s\n' "$2" >&2; return 1; }
+            write_node "$_fdir/fas_input_boost_ms" "$2" "FAS input boost ms" || return 1
+            printf 'FAS boost_ms set: %s\n' "$2"
+            ;;
+        big_prime|bp)
+            _val=$(parse_bool "$2") || { printf 'Invalid value: %s (use 0 or 1)\n' "$2" >&2; return 1; }
+            if [ "$_val" = "1" ]; then
+                write_node "$_fdir/fas_big_prime_boost" "Y" "FAS big/prime boost" 2>/dev/null || \
+                    write_node "$_fdir/fas_big_prime_boost" "1" "FAS big/prime boost" || return 1
+            else
+                write_node "$_fdir/fas_big_prime_boost" "N" "FAS big/prime boost" 2>/dev/null || \
+                    write_node "$_fdir/fas_big_prime_boost" "0" "FAS big/prime boost" || return 1
+            fi
+            printf 'FAS big_prime set: %s\n' "$_val"
+            ;;
+        *)
+            printf 'Usage: e404 fastune [status | boost_ms <0-500> | big_prime <0|1>]\n' >&2
+            return 1
+            ;;
+    esac
+}
+
+handle_pausechg() {
+    _susp="/sys/class/power_supply/battery/input_suspend"
+    [ -e "$_susp" ] || { printf 'input_suspend node missing\n' >&2; return 1; }
+    if [ -z "$1" ]; then
+        printf 'Charging paused (input_suspend): %s\n' "$(read_val "$_susp")"
+        return 0
+    fi
+    _val=$(parse_bool "$1") || { printf 'Invalid value: %s (use 0 or 1)\n' "$1" >&2; return 1; }
+    write_node "$_susp" "$_val" "Pause Charging" || return 1
+    if [ "$_val" = "1" ]; then
+        printf 'Charging paused (resets on reboot)\n'
+    else
+        printf 'Charging resumed\n'
+    fi
+}
+
+handle_zram_recomp() {
+    _zd="/sys/block/zram0"
+    case "$1" in
+        ""|status)
+            if [ ! -e "$_zd/recomp_algorithm" ]; then
+                printf 'ZRAM multi-comp: unsupported on this kernel\n'
+                return 0
+            fi
+            printf 'ZRAM recomp: algo=%s | stat=%s\n' \
+                "$(extract_comp_algo "$_zd/recomp_algorithm" || echo none)" \
+                "$(read_val "$_zd/recomp_stat" || echo 0)"
+            ;;
+        idle|huge|all)
+            [ -e "$_zd/recompress" ] || { printf 'ZRAM multi-comp not available on this kernel\n' >&2; return 1; }
+            if [ "$1" = "idle" ] && [ -w "$_zd/idle" ]; then
+                printf 'all' > "$_zd/idle" 2>/dev/null || true
+            fi
+            if printf 'type=%s' "$1" > "$_zd/recompress" 2>/dev/null; then
+                printf 'ZRAM recompress (%s): %s\n' "$1" "$(read_val "$_zd/recomp_stat" || echo done)"
+                return 0
+            fi
+            printf 'ZRAM recompress failed (secondary compressor inactive?)\n' >&2
+            return 1
+            ;;
+        *)
+            printf 'Usage: e404 zram_recomp [status | idle | huge | all]\n' >&2
+            return 1
+            ;;
+    esac
+}
+
+handle_f2fs_atgc() {
+    _fd=$(find_f2fs_data_dir) || { printf 'F2FS sysfs directory not found\n' >&2; return 1; }
+    [ -e "$_fd/atgc_enable" ] || { printf 'F2FS ATGC not available on this kernel\n' >&2; return 1; }
+    case "$1" in
+        ""|status)
+            printf 'F2FS ATGC: enable=%s | weight=%s | threshold=%ss\n' \
+                "$(read_val "$_fd/atgc_enable" || echo N/A)" \
+                "$(read_val "$_fd/atgc_age_weight" || echo N/A)" \
+                "$(read_val "$_fd/atgc_age_threshold" || echo N/A)"
+            ;;
+        enable)
+            _val=$(parse_bool "$2") || { printf 'Invalid value: %s (use 0 or 1)\n' "$2" >&2; return 1; }
+            write_node "$_fd/atgc_enable" "$_val" "F2FS ATGC" || return 1
+            printf 'F2FS ATGC set: %s\n' "$_val"
+            ;;
+        weight)
+            case "$2" in ''|*[!0-9]*) printf 'Invalid weight: %s (0-100)\n' "$2" >&2; return 1 ;; esac
+            [ "$2" -le 100 ] || { printf 'Weight out of range (0-100): %s\n' "$2" >&2; return 1; }
+            write_node "$_fd/atgc_age_weight" "$2" "F2FS ATGC weight" || return 1
+            printf 'F2FS ATGC weight set: %s\n' "$2"
+            ;;
+        threshold)
+            case "$2" in ''|*[!0-9]*) printf 'Invalid threshold: %s (0-2592000)\n' "$2" >&2; return 1 ;; esac
+            [ "$2" -le 2592000 ] || { printf 'Threshold out of range (0-2592000): %s\n' "$2" >&2; return 1; }
+            write_node "$_fd/atgc_age_threshold" "$2" "F2FS ATGC threshold" || return 1
+            printf 'F2FS ATGC threshold set: %ss\n' "$2"
+            ;;
+        *)
+            printf 'Usage: e404 f2fs_atgc [status | enable <0|1> | weight <0-100> | threshold <0-2592000>]\n' >&2
+            return 1
+            ;;
+    esac
+}
+
+handle_backup_conf() {
+    _src="/data/adb/e404_boot.conf"
+    [ -r "$_src" ] || { printf 'No boot config found at %s\n' "$_src" >&2; return 1; }
+    _out_dir=$(find_export_dir) || { printf 'No writable backup directory found\n' >&2; return 1; }
+    _dst="${_out_dir}/e404_boot_backup.conf"
+    cp "$_src" "$_dst" 2>/dev/null || { printf 'Failed to write backup to %s\n' "$_dst" >&2; return 1; }
+    chmod 0644 "$_dst" 2>/dev/null || true
+    printf 'Backed up config: %s\n' "$_dst"
+}
+
+handle_restore_conf() {
+    _src=""
+    for _p in /sdcard/Download/e404_boot_backup.conf /storage/emulated/0/Download/e404_boot_backup.conf /data/local/tmp/e404_boot_backup.conf; do
+        [ -r "$_p" ] && { _src="$_p"; break; }
+    done
+    [ -n "$_src" ] || { printf 'Backup file not found in Download/\n' >&2; return 1; }
+    mkdir -p /data/adb 2>/dev/null || true
+    _tmp="/data/adb/e404_boot.conf.tmp"
+    : > "$_tmp" || { printf 'Failed to write %s\n' "$_tmp" >&2; return 1; }
+    _kept=0
+    while IFS='=' read -r _k _v || [ -n "$_k" ]; do
+        case "$_k" in
+            PROFILE|FAS|GAME|TCP_CC|QDISC|FORCE_FC|CHG_STOP|UFS_WB|HBM|DT2W|KCAL_RGB|KCAL_HSIC|ZRAM_ALGO|SWAPPINESS|PAGE_CLUSTER|MGLRU_TTL|CPU0_MIN|CPU0_MAX|CPU4_MIN|CPU4_MAX|CPU7_MIN|CPU7_MAX|GPU_MIN|GPU_MAX|BATT_PROFILE|BATT_CAP_MAH|KGSL_SKIP_ZERO|FILE_SYNC|BG_BLOCKLIST|IO_SCHED|IO_RA_KB|IO_NR_REQ|VIB_VMAX_MV|FAS_BOOST_MS|FAS_BIG_PRIME|F2FS_ATGC_EN|F2FS_ATGC_W)
+                printf '%s=%s\n' "$_k" "$_v" >> "$_tmp"
+                _kept=$((_kept + 1))
+                ;;
+        esac
+    done < "$_src"
+    if [ "$_kept" -eq 0 ]; then
+        rm -f "$_tmp"
+        printf 'No valid keys found in %s\n' "$_src" >&2
+        return 1
+    fi
+    chmod 0644 "$_tmp" 2>/dev/null || true
+    mv -f "$_tmp" /data/adb/e404_boot.conf || { rm -f "$_tmp"; return 1; }
+    printf 'Restored %s settings from %s\n' "$_kept" "$_src"
+}
+
 handle_export_diag() {
     _out_dir=""
     for _d in /sdcard/Download /storage/emulated/0/Download /data/local/tmp; do
@@ -1892,7 +2185,7 @@ handle_check() {
     printf '%s\n' \
         "" \
         "${C} ╔═════════════════════════════════════════════════════════╗${N}" \
-        "${C} ║${N}  ${W}E404 R7 SYSTEM & STEALTH DIAGNOSTICS${N}                   ${C}║${N}" \
+        "${C} ║${N}  ${W}E404 SYSTEM & STEALTH DIAGNOSTICS${N}                      ${C}║${N}" \
         "${C} ╚═════════════════════════════════════════════════════════╝${N}" \
         "  ${W}Kernel    :${N} $(uname -r)" \
         "  ${W}SELinux   :${N} ${SE_STATE} | unpriv_bpf_disabled=${BPF_UNPRIV:-N/A}" \
@@ -1937,6 +2230,15 @@ case "$1" in
     fas) handle_fas "$2" ;;
     game) handle_game "$2" ;;
     batt|battery) shift; handle_batt "$@" ;;
+    bgblock|blocklist) shift; handle_bgblock "$@" ;;
+    io) shift; handle_io "$@" ;;
+    vib|vibrator) handle_vib "$2" ;;
+    fastune) shift; handle_fastune "$@" ;;
+    pausechg|bypass) handle_pausechg "$2" ;;
+    zram_recomp|recomp) handle_zram_recomp "$2" ;;
+    f2fs_atgc|atgc) shift; handle_f2fs_atgc "$@" ;;
+    backup) handle_backup_conf ;;
+    restore) handle_restore_conf ;;
     kgsl_zero|kgsl) handle_kgsl_zero "$2" ;;
     fsync|file_sync) handle_fsync "$2" ;;
     export_diag|diag) handle_export_diag ;;

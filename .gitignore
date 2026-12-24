@@ -77,6 +77,8 @@ modules.builtin
 !.gitmodules
 !.mailmap
 !.cocciconfig
+!.github/
+!.github/workflows/
 
 #
 # Generated include files

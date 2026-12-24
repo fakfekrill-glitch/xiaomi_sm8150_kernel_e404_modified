@@ -18,7 +18,7 @@ int early_dtbo_type = 2;
 int early_dtbo_type = 1;
 #endif
 bool early_dtbo_130 = 0;
-int early_batt_profile = 1;
+int early_batt_profile = 0;
 int early_batt_capacity_mah = 0;
 
 int early_lyb_override = 0;
@@ -30,7 +30,7 @@ int early_ir_type = 0;
 struct e404_attributes e404_data = {
     .rom_type                   = 1,
     .dtbo_type                  = 0,
-    .batt_profile               = 1,
+    .batt_profile               = 0,
     .batt_capacity_mah          = 0,
     .kgsl_skip_zeroing          = 0,
     .file_sync                  = 1,

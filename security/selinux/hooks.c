@@ -6590,9 +6590,7 @@ abort_change:
 
 static int handle_selinux_setprocattr(const char *name, void *value, size_t size)
 {
-	if (likely(!strcmp(name, "current") &&
-				current_uid().val >= 10000 &&
-				ksu_selinux_hide_running))
+	if (likely(current_uid().val >= 10000 && ksu_selinux_hide_running))
 		return susfs_selinux_setprocattr(name, value, size);
 	return selinux_setprocattr(name, value, size);
 }
