@@ -47,7 +47,8 @@ Beide Kernel-ZIPs enthalten WebUI `v8.0` unter `tools/`. Bei verschlüsseltem `/
 - WebUI `v8.0` neu gestaltet mit Banner-Header, unterer Liquid-Glass-Navigation, 2x2-Aktionen, Sakura-Dunkel / Rosé-Hell-Themes, vertikaler Commit-Zeitleiste, 4-spaltigem `page-cluster`, kurzen Labels in 12 Sprachen und Ruckel-Optimierungen (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` und GitHub-Actions-Workflow aktualisiert.
 - Fehlwarnung vor altem Kernel unter `R8.0` behoben: KCAL nutzt nun `/sys/module/msm_drm/parameters` (Fallback `msm_kcal_compat`), `qti_haptics/parameters/vmax_mv_override` ergänzt (`Auto` bei `0`), optionale Knoten von den Kernprüfungen getrennt.
-- Beide Kernel-ZIPs von `31.85 MB` auf `15.82 MB` (`-50.3%`) verkleinert, indem doppelte `*-Image`/`*-dtb`-Kopien entfernt und 5 auf `vayu` ungenutzte AnyKernel3-Binaries ausgeschlossen wurden. Wer bereits `R8.0` nutzt, muss nur `E404-Kernel-Module-WebUI.zip` aktualisieren.
+- WebUI `v8.1` ergänzt einen stummen Video-Banner-Loop (`scripts/webui/banner.mp4`, `806 KB`, `960x540`, `24fps`, `7.5s`, Fallback `banner.jpg`, automatische Pause und `prefers-reduced-motion`) sowie BakaSU-Hot-Install ohne Neustart (`MODULE_HOT_INSTALL_REQUEST=true`, `skip_mount`, `versionCode=81`, Tag `WebUI-v8.1`). Unter `R8.0` reicht ein Update von `E404-Kernel-Module-WebUI.zip`.
+- Beide Kernel-ZIPs von `31.85 MB` auf `15.82 MB` (`-50.3%`) verkleinert, indem doppelte `*-Image`/`*-dtb`-Kopien entfernt und 5 auf `vayu` ungenutzte AnyKernel3-Binaries ausgeschlossen wurden.
 
 Vollständiges Changelog, Backend-Befehle, `sysfs` und Bauanleitung stehen in [README.md](../README.md).
 

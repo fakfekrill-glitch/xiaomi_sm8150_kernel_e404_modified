@@ -317,8 +317,8 @@
     cake_st: "builtin",
     iface: "wlan0",
     ip4: "192.168.1.42",
-    mod_ver: "v8.0",
-    mod_code: "80",
+    mod_ver: "v8.1",
+    mod_code: "81",
     k_variant: "BPF",
     k_build: "Neutron Clang 24.0.0",
     net_raw: "qdisc mq 0: root|qdisc fq_codel 0: parent :1",
@@ -1043,10 +1043,10 @@
       const tipDis = t("compatDisabledToast");
       const verTag = byId("brand-ver-tag");
       if (verTag) {
-        if (!hasBridge()) setText(verTag, "v8.0");
+        if (!hasBridge()) setText(verTag, "v8.1");
         else if (compat.isR8) setText(verTag, "R8");
         else if (compat.isE404) setText(verTag, "<R8");
-        else setText(verTag, "v8.0");
+        else setText(verTag, "v8.1");
       }
       const compatBanner = byId("compat-banner");
       if (compatBanner) {
@@ -1874,6 +1874,7 @@
   }
 
   function updateCpuBenchUI() {
+    syncHeroVideo();
     const b = benchState.cpu;
     const badge = document.getElementById("badge-cpu-bench");
     const toggleBtn = document.getElementById("btn-cpu-bench-toggle");
@@ -2136,6 +2137,7 @@
   }
 
   function updateGpuBenchUI() {
+    syncHeroVideo();
     const b = benchState.gpu;
     const badge = document.getElementById("badge-gpu-bench");
     const toggleBtn = document.getElementById("btn-gpu-bench-toggle");
@@ -2899,7 +2901,7 @@
     }
 
     if (hasBridge() && inst.compat && !inst.compat.isR8) {
-      verdictMsg += " " + formatTemplate(t("updKernelMismatch"), { mod: inst.modVer || "v8.0", kernel: inst.tag });
+      verdictMsg += " " + formatTemplate(t("updKernelMismatch"), { mod: inst.modVer || "v8.1", kernel: inst.tag });
     }
 
     if (valLat) valLat.textContent = latestCell;
@@ -3849,13 +3851,72 @@
     if (glintTimer) clearTimeout(glintTimer);
     if (benchState.cpu.running) stopCpuBench("stopped");
     if (benchState.gpu.running) stopGpuBench("stopped");
+    const vid = byId("hero-video");
+    if (vid) { try { vid.pause(); } catch (_) {} }
   });
+
+  let heroVideoVisible = true;
+  let heroReducedMotion = false;
+
+  function syncHeroVideo() {
+    const vid = byId("hero-video");
+    if (!vid) return;
+    const benchBusy = Boolean((benchState.cpu && benchState.cpu.running) || (benchState.gpu && benchState.gpu.running));
+    const shouldPlay = !document.hidden && heroVideoVisible && !heroReducedMotion && !benchBusy;
+    if (shouldPlay) {
+      try {
+        vid.muted = true;
+        const p = vid.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (_) {}
+    } else {
+      try {
+        vid.pause();
+      } catch (_) {}
+    }
+  }
+
+  function setupHeroVideo() {
+    const vid = byId("hero-video");
+    if (!vid) return;
+    vid.muted = true;
+    const mql = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+    heroReducedMotion = Boolean(mql && mql.matches);
+    const markReady = () => {
+      if (!heroReducedMotion && vid.readyState >= 2) vid.classList.add("is-playing");
+    };
+    vid.addEventListener("loadeddata", markReady);
+    vid.addEventListener("playing", markReady);
+    vid.addEventListener("error", () => {
+      vid.classList.remove("is-playing");
+    });
+    if (mql) {
+      const onMotion = (ev) => {
+        heroReducedMotion = Boolean(ev.matches);
+        if (heroReducedMotion) vid.classList.remove("is-playing");
+        else markReady();
+        syncHeroVideo();
+      };
+      if (typeof mql.addEventListener === "function") mql.addEventListener("change", onMotion);
+      else if (typeof mql.addListener === "function") mql.addListener(onMotion);
+    }
+    const heroEl = vid.closest(".vector-hero");
+    if (heroEl && typeof IntersectionObserver === "function") {
+      const io = new IntersectionObserver((entries) => {
+        heroVideoVisible = Boolean(entries[0] && entries[0].isIntersecting);
+        syncHeroVideo();
+      }, { threshold: 0.05 });
+      io.observe(heroEl);
+    }
+    syncHeroVideo();
+  }
 
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && liveEnabled && hasBridge()) {
       refreshTelemetry(true);
     }
     startPolling();
+    syncHeroVideo();
   });
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -3882,6 +3943,7 @@
     refreshTelemetry();
     updateCpuBenchUI();
     updateGpuBenchUI();
+    setupHeroVideo();
     startPolling();
     checkGithubUpdates(false);
   });

@@ -6,7 +6,7 @@
 
 Languages: **English** | [Bahasa Indonesia](docs/README.id.md) | [Bahasa Melayu](docs/README.ms.md) | [中文](docs/README.zh.md) | [日本語](docs/README.ja.md) | [Русский](docs/README.ru.md) | [Español](docs/README.es.md) | [Português](docs/README.pt.md) | [Türkçe](docs/README.tr.md) | [Tiếng Việt](docs/README.vi.md) | [Deutsch](docs/README.de.md) | [Français](docs/README.fr.md)
 
-Custom Linux `4.14.356` kernel (reporting `4.19.404R`) for the POCO X3 Pro (`vayu`, Qualcomm Snapdragon 860 / `SM8150-AC`). It ships with ReSukiSU / BakaSU (`v1.0.0-7-gfa2d5e6d`, version code `35348`), built-in SuSFS `v2.4.0` (compatible with BRENE `v0.0.79+` or `susfs4ksu-module`), Multi-Gen LRU (MGLRU), Frame Aware Scaling (FAS), `process_madvise` (syscall `440`), `CONFIG_ZRAM_MULTI_COMP` secondary recompression, F2FS ATGC, UFS 3.1 WriteBooster, TCP BBRv3 with `fq_codel` and `cake`, 7A / 33W+ charging with QC3.5 and USB-PD fixes, and the `v8.0` BakaSU WebUI control module.
+Custom Linux `4.14.356` kernel (reporting `4.19.404R`) for the POCO X3 Pro (`vayu`, Qualcomm Snapdragon 860 / `SM8150-AC`). It ships with ReSukiSU / BakaSU (`v1.0.0-7-gfa2d5e6d`, version code `35348`), built-in SuSFS `v2.4.0` (compatible with BRENE `v0.0.79+` or `susfs4ksu-module`), Multi-Gen LRU (MGLRU), Frame Aware Scaling (FAS), `process_madvise` (syscall `440`), `CONFIG_ZRAM_MULTI_COMP` secondary recompression, F2FS ATGC, UFS 3.1 WriteBooster, TCP BBRv3 with `fq_codel` and `cake`, 7A / 33W+ charging with QC3.5 and USB-PD fixes, and the `v8.1` BakaSU WebUI control module.
 
 ![Device](https://img.shields.io/badge/Device-POCO%20X3%20Pro%20(vayu)-blue)
 ![SoC](https://img.shields.io/badge/SoC-Snapdragon%20860%20(SM8150--AC)-orange)
@@ -23,16 +23,16 @@ Only POCO X3 Pro (`vayu`) is supported. `AnyKernel3` checks `device.name1=vayu` 
 |---|---|---|
 | `RE404-VAYU-ResukiSU-SuSFS-BPF.zip` | Android 15, 16, and 17+ AOSP ROMs (verified on crDroid 12.13 / Android 16) | Enables `CONFIG_ANDROID_16_BPF=y` for `NetBpfLoad`, offload, and tethering. |
 | `RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip` | Android 12, 13, and 14 AOSP ROMs, MIUI 12.5/13/14, and HyperOS | Standard `netd` compatibility without Android 15/16+ BPF changes. |
-| `E404-Kernel-Module-WebUI.zip` | BakaSU / KernelSU Manager (`v8.0`) | Standalone `e404_cli` WebUI module with boot persistence (`service.sh`), internal `/system/bin/e404` backend, and BakaSU `updateJson` support. |
+| `E404-Kernel-Module-WebUI.zip` | BakaSU / KernelSU Manager (`v8.1`) | Standalone `e404_cli` WebUI module with boot persistence (`service.sh`), internal `/system/bin/e404` backend, BakaSU hot install (no reboot), and `updateJson`. |
 
-Both kernel zips bundle the `v8.0` WebUI module under `tools/` and install it to `/data/adb/modules/e404_cli` when `/data` is decrypted during flash. Flash `E404-Kernel-Module-WebUI.zip` inside BakaSU / KernelSU Manager if `/data` was encrypted in recovery or when updating only the WebUI.
+Both `R8.0` kernel zips include the WebUI module under `tools/` and install it to `/data/adb/modules/e404_cli` when `/data` is decrypted during flash. Install `E404-Kernel-Module-WebUI.zip` (`v8.1`) from BakaSU / KernelSU Manager if `/data` was encrypted in recovery or when updating only the WebUI.
 
 ## Step-by-step installation (POCO X3 Pro `vayu`)
 
 ### Before you start
 - Confirm your phone codename is `vayu` (`getprop ro.product.device` or check in recovery).
 - Make sure the bootloader is unlocked and a custom recovery (OrangeFox or TWRP) is installed.
-- Download the matching kernel zip (`BPF` or `NON-BPF`), plus `E404-Kernel-Module-WebUI.zip` (`v8.0`) in case recovery cannot decrypt `/data`.
+- Download the matching kernel zip (`BPF` or `NON-BPF`), plus `E404-Kernel-Module-WebUI.zip` (`v8.1`) in case recovery cannot decrypt `/data`.
 - Keep at least 30% battery and copy the files to internal storage, an SD card, or USB OTG.
 
 ### Flashing steps
@@ -43,7 +43,7 @@ Both kernel zips bundle the `v8.0` WebUI module under `tools/` and install it to
 5. Swipe to flash and wait until `[done] E404 Kernel flash complete.` appears. Do not wipe `data` or `system`.
 6. Tap Reboot System. First boot can take slightly longer than normal.
 7. Install the latest BakaSU / ReSukiSU Manager app if needed, then open the Modules tab.
-8. Confirm `E404 Kernel Control & WebUI` (`v8.0`) is listed and tap WebUI. If it is missing (for example because `/data` was encrypted during flash), tap Install, pick `E404-Kernel-Module-WebUI.zip`, and reboot once.
+8. Confirm `E404 Kernel Control & WebUI` (`v8.1`) is listed and tap WebUI. If it is missing (for example because `/data` was encrypted during flash), tap Install and pick `E404-Kernel-Module-WebUI.zip` (BakaSU `v1.0.0+` applies it right away without rebooting; older managers reboot once).
 9. In the WebUI Display tab, tap Run check to verify SELinux, MGLRU, ZRAM, UFS WriteBooster, qdisc, FAS, DT2W, battery profile, and 7A charging state. Use Export log to save a diagnostics file to `Download/`.
 
 ### Choosing BRENE or susfs4ksu-module (optional)
@@ -108,20 +108,23 @@ The `ANDROID` and `INFO` tabs are not listed here because only the 6 tabs above 
 ### Quick rollback
 If something goes wrong or a ROM update refuses to boot, return to OrangeFox or TWRP, open Restore, pick your backed-up Boot image, swipe to restore, and reboot.
 
-## Control panel (BakaSU WebUI `v8.0`)
+## Control panel (BakaSU WebUI `v8.1`)
 
 Every setting lives in the BakaSU / KernelSU WebUI module (`e404_cli`). `/data/adb/modules/e404_cli/system/bin/e404` stays inside the module strictly as the root backend called by the WebUI and `service.sh` (with `E404_NO_SU=1`). Kernel zips do not copy binaries into Termux, Magisk, `/data/adb/ksu/bin`, or `/data/local/tmp`.
 
-### Automatic old-kernel detection
-`module.prop` now includes `updateJson` pointing to `module_update.json`, so BakaSU Manager shows the Update button for `e404_cli`. If a user updates the WebUI module to `v8.0` while still running an older kernel (such as `R7.x` or a non-E404 kernel), the WebUI probes the live `sysfs` nodes instead of trusting `uname -r`:
+### Automatic old-kernel detection and hot install
+`module.prop` sets `updateJson` pointing to `module_update.json`, so BakaSU Manager shows the Update button for `e404_cli`. `customize.sh` sets `MODULE_HOT_INSTALL_REQUEST=true` and writes `skip_mount`, so BakaSU `v1.0.0+` swaps the updated module in place without a reboot (reopen the WebUI tab; older managers ignore the flag and update on reboot). `MODULE_HOT_RUN_SCRIPT` stays unset so live kernel tweaks are left untouched.
+
+If a user installs `v8.1` on an older kernel (such as `R7.x` or a non-E404 kernel), the WebUI probes the live `sysfs` nodes instead of trusting `uname -r`:
 - Shows a warning banner listing the unavailable controls, with a button that opens the Updates tab.
 - Disables only the controls missing from the running kernel (for example `ZRAM Recomp` and `F2FS ATGC` on `R7.x`), while older controls that exist keep working.
-- Adjusts the header tag (`<R8` on older E404, `R8` on R8+, `v8.0` in preview or non-E404) and flags kernel mismatches in the Updates tab instead of reporting them as up to date.
+- Adjusts the header tag (`<R8` on older E404, `R8` on R8+, `v8.1` in preview or non-E404) and flags kernel mismatches in the Updates tab instead of reporting them as up to date.
 - Splits probes into core kernel-version checks and optional hardware/ROM nodes (`KCAL`, `Vibrator mV`, `HBM`, `DT2W`, `UFS WriteBooster`, `Pause Charge`) so missing optional nodes disable only their own control without triggering the older-kernel warning on `R8.0`.
 
 ### Visual layout and responsiveness
-The `v8.0` interface replaces the earlier top tab bar with a layout anchored to the custom `E404` banner:
-- Edge-to-edge rounded hero (`0 0 28px 28px`) displaying `scripts/webui/banner.jpg` (`1120x630`) behind a dark gradient scrim, with aligned right-edge `52px` theme, language, and `Live` controls (`E404_WebUI_Preview.html` embeds the banner as a base64 data URI).
+The hero layout replaces the earlier top tab bar and matches the custom `E404` artwork:
+- Edge-to-edge rounded hero (`0 0 28px 28px`) displaying `scripts/webui/banner.mp4` (`806 KB`, `960x540`, `24fps`, `7.5s`, muted H.264 Main L3.1 with a `0.5s` forward crossfade loop) over `scripts/webui/banner.jpg` (`1120x630`, instant fallback and poster), behind a dark gradient scrim with aligned right-edge `52px` theme, language, and `Live` controls. `E404_WebUI_Preview.html` embeds both `banner.jpg` and `banner.mp4` as base64 data URIs.
+- Automatic video pausing when the tab is hidden (`visibilitychange`), when the header scrolls out of view (`IntersectionObserver`), while CPU or GPU benchmarks run, and when `prefers-reduced-motion: reduce` is enabled (video element hidden).
 - 2x2 outlined quick-action grid at the top of Overview (`Run check`, `Export log`, `Updates`, `Refresh`).
 - Fixed liquid-glass bottom navigation bar (`6` icon and label tabs with an active pill) and a floating toast (`border-radius: 14px`) above the dock (`2` `backdrop-filter` surfaces total).
 - Warm charcoal dark theme with a sakura-magenta accent and a rose-alabaster light theme tuned to the banner, custom range sliders, a single-row 4-column `page-cluster` (`0` to `3`) selector, and a vertical commit timeline in Updates.
@@ -140,7 +143,18 @@ The interface supports dark and light modes, 12 languages (`285` keys each), seq
 
 ## Changelog
 
-### `R8.0-SuSFS-v2.4.0` (current release)
+### `WebUI-v8.1` (standalone WebUI module)
+
+Users already running `R8.0-SuSFS-v2.4.0` do not need to re-flash the kernel zip; update `E404-Kernel-Module-WebUI.zip` from BakaSU Manager instead.
+
+- Added muted looping hero video `scripts/webui/banner.mp4` (`806 KB`, `960x540`, `24fps`, `7.5s`, H.264 Main L3.1, audio stripped, `0.5s` forward crossfade loop) over `scripts/webui/banner.jpg` as instant poster/fallback.
+- Added automatic pausing when the tab is hidden, when the header scrolls out of view, during CPU or GPU benchmarks, and when `prefers-reduced-motion: reduce` is active (hidden completely).
+- Enabled BakaSU `v1.0.0+` hot install (`MODULE_HOT_INSTALL_REQUEST=true`) and `skip_mount` in `customize.sh` (and synced `AnyKernel3/anykernel.sh` and `.github/workflows/build.yml`) so module updates apply without rebooting.
+- Left `MODULE_HOT_RUN_SCRIPT` unset so installing an update does not overwrite live kernel tweaks; reopen the WebUI tab after installing.
+- Bumped `module.prop` and `module_update.json` to `v8.1` (`versionCode=81`), pointing to the `WebUI-v8.1` release tag so kernel CI builds on `R*` tags are not triggered unnecessarily.
+- Updated `E404_WebUI_Preview.html` to embed both `banner.jpg` and `banner.mp4` for offline browser preview.
+
+### `R8.0-SuSFS-v2.4.0` (kernel release)
 
 Kernel and SELinux:
 - Backported `process_madvise` (syscall `440`, native and compat) supporting `MADV_COLD` and `MADV_WILLNEED` via `do_madvise()`.

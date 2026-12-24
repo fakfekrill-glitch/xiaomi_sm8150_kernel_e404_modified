@@ -47,7 +47,8 @@ Incluye 6 pestañas (Overview, Network, Power con perfil `5160 mAh` por defecto,
 - Rediseño de WebUI `v8.0` con hero de banner, barra inferior liquid-glass, acciones 2x2, temas carbón-sakura y rosa alabastro, línea temporal de commits, fila `page-cluster` de 4 columnas, etiquetas cortas en 12 idiomas y reducción de tirones (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` y flujo CI de GitHub Actions actualizados.
 - Corregido el falso aviso de kernel antiguo en `R8.0`: la ruta KCAL ahora usa `/sys/module/msm_drm/parameters` (con respaldo `msm_kcal_compat`), se agregó `qti_haptics/parameters/vmax_mv_override` (`Auto` en `0`) y los nodos opcionales se separaron de las comprobaciones base.
-- Reducidos ambos ZIP del kernel de `31.85 MB` a `15.82 MB` (`-50.3%`) al eliminar copias duplicadas `*-Image`/`*-dtb` y excluir 5 binarios de AnyKernel3 no usados en `vayu`. Si ya estás en `R8.0`, solo actualiza `E404-Kernel-Module-WebUI.zip`.
+- WebUI `v8.1` añade banner de vídeo en bucle sin audio (`scripts/webui/banner.mp4`, `806 KB`, `960x540`, `24fps`, `7.5s`, respaldo `banner.jpg`, pausa automática y `prefers-reduced-motion`) e instalación en caliente de BakaSU sin reiniciar (`MODULE_HOT_INSTALL_REQUEST=true`, `skip_mount`, `versionCode=81`, etiqueta `WebUI-v8.1`). Si ya usas `R8.0`, solo actualiza `E404-Kernel-Module-WebUI.zip`.
+- Reducidos ambos ZIP del kernel de `31.85 MB` a `15.82 MB` (`-50.3%`) al eliminar copias duplicadas `*-Image`/`*-dtb` y excluir 5 binarios de AnyKernel3 no usados en `vayu`.
 
 Consulta [README.md](../README.md) para el historial completo, comandos, sysfs y compilación.
 

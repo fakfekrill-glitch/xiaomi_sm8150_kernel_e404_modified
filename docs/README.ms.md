@@ -48,7 +48,8 @@ Kedua-dua zip kernel membawa modul WebUI `v8.0` dalam `tools/`. Flash `E404-Kern
 - WebUI `v8.0` direka semula dengan hero banner (`scripts/webui/banner.jpg`), bar navigasi bawah liquid-glass, grid 2x2, tema gelap magenta sakura / terang rose-alabaster, timeline commit menegak, baris `page-cluster` 4 lajur, label ringkas 12 bahasa, serta pengurangan stutter (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` menambah `bgblock`, `io`, `vib`, `fastune`, `pausechg`, `zram_recomp`, `f2fs_atgc`, backup/restore, pengesanan kernel lama, dan CI GitHub Actions.
 - Membaiki amaran palsu kernel lama pada `R8.0` (laluan KCAL ke `/sys/module/msm_drm/parameters` dengan sandaran `msm_kcal_compat`, sandaran `qti_haptics/parameters/vmax_mv_override`, serta pengasingan nod pilihan hardware/ROM daripada semakan teras).
-- Saiz kedua-dua zip kernel dikurangkan daripada `31.85 MB` kepada `15.82 MB` (`-50.3%`) dengan membuang salinan pendua `*-Image`/`*-dtb` dan mengecualikan 5 binari AnyKernel3 yang tidak dipakai pada `vayu`. Pengguna `R8.0` sedia ada hanya perlu mengemas kini `E404-Kernel-Module-WebUI.zip`.
+- WebUI `v8.1` menambah video banner gelung tanpa audio (`scripts/webui/banner.mp4`, `806 KB`, `960x540`, `24fps`, `7.5s`, sandaran `banner.jpg`, pause automatik & `prefers-reduced-motion`) serta hot install BakaSU tanpa restart (`MODULE_HOT_INSTALL_REQUEST=true`, `skip_mount`, `versionCode=81`, tag `WebUI-v8.1`). Pengguna `R8.0` hanya perlu mengemas kini `E404-Kernel-Module-WebUI.zip`.
+- Saiz kedua-dua zip kernel dikurangkan daripada `31.85 MB` kepada `15.82 MB` (`-50.3%`) dengan membuang salinan pendua `*-Image`/`*-dtb` dan mengecualikan 5 binari AnyKernel3 yang tidak dipakai pada `vayu`.
 
 Rujuk [README.md](../README.md) untuk sejarah penuh, arahan backend, jadual `sysfs`, dan panduan binaan.
 
