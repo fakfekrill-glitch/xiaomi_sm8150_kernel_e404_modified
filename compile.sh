@@ -183,20 +183,20 @@ zipbuild() {
     if [[ "$TARGET" == "VAYBPF" ]]; then
         ZIP_NAME="RE404-VAYU-ResukiSU-SuSFS-BPF.zip"
         cat << 'EOF' > banner
-   _____  _  _    ___   _  _     ____   __
-  | ____|| || |  / _ \ | || |   |  _ \ / /_
-  |  _|  | || |_| | | || || |_  | |_) | '_ \
-  | |___ |__   _| |_| ||__   _| |  _ <| (_) |
-  |_____|   |_|  \___/    |_|   |_| \_\\___/
+         _____  _  _    ___   _  _
+        | ____|| || |  / _ \ | || |
+        |  _|  | || |_| | | || || |_
+        | |___ |__   _| |_| ||__   _|
+        |_____|   |_|  \___/    |_|
  ╔═════════════════════════════════════════════╗
- ║        E404 KERNEL R7 | POCO X3 PRO         ║
- ║           codename : vayu / bhima           ║
+ ║          E404 KERNEL | POCO X3 PRO          ║
+ ║              codename : vayu                ║
  ╠═════════════════════════════════════════════╣
  ║  Target     : Android 15 / 16 / 17+ (eBPF)  ║
  ║  Kernel     : 4.14.356 (4.19.404R) ThinLTO  ║
  ║  Root       : ReSukiSU BakaSU + SuSFS 2.4.0 ║
- ║  Sched      : CASS + FAS + PELT-8 + HZ250   ║
- ║  MM / IO    : MGLRU + zRAM + UFS WB / F2FS  ║
+ ║  Sched      : EEVDF + CASS + FAS + PELT-8   ║
+ ║  MM / IO    : MGLRU + zRAM Multi + F2FS ATGC║
  ║  GPU / ISA  : Adreno Idler/Boost + Kryo 485 ║
  ║  Power      : 7A / 33W+ Hard Turbo Charge   ║
  ║  Network    : BBRv3 | FQ_CoDel | CAKE | WG  ║
@@ -209,20 +209,20 @@ EOF
     else
         ZIP_NAME="RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip"
         cat << 'EOF' > banner
-   _____  _  _    ___   _  _     ____   __
-  | ____|| || |  / _ \ | || |   |  _ \ / /_
-  |  _|  | || |_| | | || || |_  | |_) | '_ \
-  | |___ |__   _| |_| ||__   _| |  _ <| (_) |
-  |_____|   |_|  \___/    |_|   |_| \_\\___/
+         _____  _  _    ___   _  _
+        | ____|| || |  / _ \ | || |
+        |  _|  | || |_| | | || || |_
+        | |___ |__   _| |_| ||__   _|
+        |_____|   |_|  \___/    |_|
  ╔═════════════════════════════════════════════╗
- ║        E404 KERNEL R7 | POCO X3 PRO         ║
- ║           codename : vayu / bhima           ║
+ ║          E404 KERNEL | POCO X3 PRO          ║
+ ║              codename : vayu                ║
  ╠═════════════════════════════════════════════╣
  ║  Target     : Android 12 to 14 / HyperOS    ║
  ║  Kernel     : 4.14.356 (4.19.404R) ThinLTO  ║
  ║  Root       : ReSukiSU BakaSU + SuSFS 2.4.0 ║
- ║  Sched      : CASS + FAS + PELT-8 + HZ250   ║
- ║  MM / IO    : MGLRU + zRAM + UFS WB / F2FS  ║
+ ║  Sched      : EEVDF + CASS + FAS + PELT-8   ║
+ ║  MM / IO    : MGLRU + zRAM Multi + F2FS ATGC║
  ║  GPU / ISA  : Adreno Idler/Boost + Kryo 485 ║
  ║  Power      : 7A / 33W+ Hard Turbo Charge   ║
  ║  Network    : BBRv3 | FQ_CoDel | CAKE | WG  ║

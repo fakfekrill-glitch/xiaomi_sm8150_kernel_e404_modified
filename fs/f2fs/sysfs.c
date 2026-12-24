@@ -391,6 +391,21 @@ out:
 		return count;
 	}
 
+	if (!strcmp(a->attr.name, "atgc_enable")) {
+		sbi->am.atgc_enabled = !!t;
+		if (sbi->am.atgc_enabled)
+			set_opt(sbi, ATGC);
+		else
+			clear_opt(sbi, ATGC);
+		return count;
+	}
+	if (!strcmp(a->attr.name, "atgc_age_weight")) {
+		if (t > 100)
+			return -EINVAL;
+		sbi->am.age_weight = (unsigned int)t;
+		return count;
+	}
+
 	*ui = (unsigned int)t;
 
 	return count;
@@ -550,6 +565,9 @@ F2FS_RW_ATTR(F2FS_SBI, f2fs_sb_info,
 		umount_discard_timeout, interval_time[UMOUNT_DISCARD_TIMEOUT]);
 F2FS_RW_ATTR(F2FS_SBI, f2fs_sb_info, iostat_enable, iostat_enable);
 F2FS_RW_ATTR(F2FS_SBI, f2fs_sb_info, iostat_period_ms, iostat_period_ms);
+F2FS_RW_ATTR(F2FS_SBI, f2fs_sb_info, atgc_enable, am.atgc_enabled);
+F2FS_RW_ATTR(F2FS_SBI, f2fs_sb_info, atgc_age_weight, am.age_weight);
+F2FS_RW_ATTR(F2FS_SBI, f2fs_sb_info, atgc_age_threshold, am.age_threshold);
 F2FS_RW_ATTR(F2FS_SBI, f2fs_sb_info, readdir_ra, readdir_ra);
 F2FS_RW_ATTR(F2FS_SBI, f2fs_sb_info, gc_pin_file_thresh, gc_pin_file_threshold);
 F2FS_RW_ATTR(F2FS_SBI, f2fs_super_block, extension_list, extension_list);
@@ -633,6 +651,9 @@ static struct attribute *f2fs_attrs[] = {
 	ATTR_LIST(umount_discard_timeout),
 	ATTR_LIST(iostat_enable),
 	ATTR_LIST(iostat_period_ms),
+	ATTR_LIST(atgc_enable),
+	ATTR_LIST(atgc_age_weight),
+	ATTR_LIST(atgc_age_threshold),
 	ATTR_LIST(readdir_ra),
 	ATTR_LIST(gc_pin_file_thresh),
 	ATTR_LIST(extension_list),

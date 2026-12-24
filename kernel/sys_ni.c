@@ -73,6 +73,8 @@ cond_syscall(sys_epoll_pwait);
 cond_syscall(compat_sys_epoll_pwait);
 cond_syscall(sys_epoll_pwait2);
 cond_syscall(compat_sys_epoll_pwait2);
+cond_syscall(sys_process_madvise);
+cond_syscall(compat_sys_process_madvise);
 cond_syscall(sys_semget);
 cond_syscall(sys_semop);
 cond_syscall(sys_semtimedop);

@@ -19,6 +19,10 @@
 
 #define DEF_GC_FAILED_PINNED_FILES	2048
 
+/* Defaults for age-threshold GC victim scoring */
+#define DEF_ATGC_AGE_WEIGHT		60
+#define DEF_ATGC_AGE_THRESHOLD		604800	/* 7 days in seconds */
+
 /* Search max. number of dirty segments to select a victim segment */
 #define DEF_MAX_VICTIM_SEARCH 4096 /* covers 8GB */
 
