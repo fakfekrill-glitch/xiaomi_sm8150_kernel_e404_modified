@@ -29,14 +29,59 @@ jobs:
 
       - name: Validate shell scripts and WebUI syntax
         run: |
+          bash -n compile.sh
+          sh -n scripts/apply_ksu_susfs_patch.sh
           sh -n scripts/e404
           sh -n scripts/e404_service.sh
           python3 -m py_compile scripts/gen_update_json.py
           node --check scripts/webui/app.js
           node --check scripts/webui/i18n.js
+          node -e '
+            const fs = require("fs");
+            const ctx = { window: {} };
+            new Function("window", fs.readFileSync("scripts/webui/i18n.js", "utf8"))(ctx.window);
+            const dict = ctx.window.E404_I18N || {};
+            const langs = Object.keys(dict);
+            if (langs.length < 12) throw new Error("Expected 12 languages, got " + langs.length);
+            const baseKeys = Object.keys(dict.en || {}).sort();
+            for (const l of langs) {
+              const keys = Object.keys(dict[l]).sort();
+              const miss = baseKeys.filter((k) => !dict[l].hasOwnProperty(k));
+              const extra = keys.filter((k) => !dict.en.hasOwnProperty(k));
+              if (miss.length || extra.length) throw new Error(l + " mismatch miss=" + miss.join(",") + " extra=" + extra.join(","));
+            }
+            console.log("I18N_OK", langs.length, "langs", baseKeys.length, "keys");
+          '
+
+  detect-changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      kernel_changed: ${{ steps.filter.outputs.kernel_changed }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect kernel-affecting changes
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || echo "${{ github.ref }}" | grep -q '^refs/tags/R'; then
+            echo "kernel_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null || echo "ALL")
+          echo "$CHANGED"
+          NON_DOC=$(echo "$CHANGED" | grep -vE '^(README\.md|module_changelog\.md|module_update\.json|update\.json|docs/|media/|scripts/webui/)' || true)
+          if [ -n "$NON_DOC" ]; then
+            echo "kernel_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "kernel_changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
   build-kernel:
-    needs: verify-webui
+    needs: [verify-webui, detect-changes]
+    if: needs.detect-changes.outputs.kernel_changed == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -78,6 +123,9 @@ jobs:
           key: ccache-${{ matrix.variant }}-${{ github.sha }}
           restore-keys: |
             ccache-${{ matrix.variant }}-
+
+      - name: Apply local SuSFS 4.14 SELinux patch to BakaSU submodule
+        run: sh scripts/apply_ksu_susfs_patch.sh KernelSU/kernel/selinux/sepolicy.c
 
       - name: Compile kernel (${{ matrix.variant }})
         env:
@@ -147,15 +195,15 @@ jobs:
           cat > mod/module.prop <<'EOF'
           id=e404_cli
           name=E404 Kernel Control & WebUI
-          version=v8.1
-          versionCode=81
+          version=v8.2
+          versionCode=82
           author=Dalu Raziq Hidayatullah
           description=BakaSU WebUI control panel and boot service for E404 Kernel (backend: /system/bin/e404).
           updateJson=https://raw.githubusercontent.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/main-susfs/module_update.json
           EOF
           cat > mod/customize.sh <<'EOF'
           #!/system/bin/sh
-          ui_print "- Installing E404 Kernel Control & WebUI (v8.1)..."
+          ui_print "- Installing E404 Kernel Control & WebUI (v8.2)..."
           MODULE_HOT_INSTALL_REQUEST=true
           touch "$MODPATH/skip_mount"
           set_perm "$MODPATH/system/bin/e404" 0 0 0755
@@ -181,10 +229,10 @@ jobs:
             dist/*.zip
           cat > dist/module_update.json <<EOF
           {
-            "version": "v8.1",
-            "versionCode": 81,
+            "version": "v8.2",
+            "versionCode": 82,
             "zipUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/E404-Kernel-Module-WebUI.zip",
-            "changelog": "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main-susfs/README.md"
+            "changelog": "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main-susfs/module_changelog.md"
           }
           EOF
 

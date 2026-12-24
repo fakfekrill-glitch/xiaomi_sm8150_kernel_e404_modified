@@ -47,6 +47,7 @@ POCO X3 Pro（`vayu`、Snapdragon 860 / `SM8150-AC`）向け Linux `4.14.356` �
 - WebUI `v8.0` の UI を刷新（バナーヒーロー、下部グラスナビ、2x2 操作、サクラマゼンタ暗色/ローズ明色、縦タイムライン、`page-cluster` 4 列、12 言語短縮ラベル）し、描画負荷を削減（`blur(8px) saturate(135%)`、`translate3d`、`contain: layout paint style`、`chartCache`、`lastCompatKey`）。
 - WebUI `v8.0` と GitHub Actions ビルド設定を追加。
 - `R8.0` で旧カーネル警告が誤表示される不具合を修正（KCAL パスを `/sys/module/msm_drm/parameters` へ変更、`qti_haptics/parameters/vmax_mv_override` フォールバック追加、任意ノードと必須判定を分離）。
+- WebUI `v8.2` では BakaSU 更新表示を `module_changelog.md` に変更し、`banner.mp4` の手動停止ボタン、電池温度警告（`40.0 C` / `43.0 C`）、`SecCtl` チェック、適応型ポーリング、`e404_boot.conf` の `0600` 化、`apply_ksu_susfs_patch.sh`、CI の `detect-changes` を追加（`289` キー）。
 - WebUI `v8.1` で無音ループ動画バナー（`scripts/webui/banner.mp4`、`806 KB`、`960x540`、`24fps`、`7.5s`、`banner.jpg` フォールバック、自動一時停止と `prefers-reduced-motion` 対応）と BakaSU ホットインストール（`MODULE_HOT_INSTALL_REQUEST=true`、`skip_mount`、`versionCode=81`、タグ `WebUI-v8.1`）に対応し、再起動不要で更新できます。`R8.0` 導入済みならモジュール更新のみです。
 - 重複 `*-Image`/`*-dtb` の削除と `vayu` 未使用の AnyKernel3 バイナリ 5 本の除外により、両カーネル ZIP を `31.85 MB` から `15.82 MB`（`-50.3%`）へ縮小。
 

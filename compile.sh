@@ -316,6 +316,11 @@ errorbuild() {
 compilebuild() {    
     mkdir -p $KERNEL_DIR/out
 
+    # Keep the 4.14 flex_array susfs_add_sus_type() fix applied without touching upstream BakaSU.
+    if [[ -f "$KERNEL_DIR/scripts/apply_ksu_susfs_patch.sh" ]]; then
+        sh "$KERNEL_DIR/scripts/apply_ksu_susfs_patch.sh" "$KERNEL_DIR/KernelSU/kernel/selinux/sepolicy.c" || errorbuild
+    fi
+
     local make_flags=(-j"$(nproc)" O=out "${BUILD_FLAGS[@]}")
     
     if [[ $TC == *Clang* ]]; then

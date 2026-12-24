@@ -1574,7 +1574,7 @@ set_boot_conf_key() {
         : > "$_btmp"
     fi
     printf '%s=%s\n' "$_bk" "$_bv" >> "$_btmp"
-    chmod 0644 "$_btmp" 2>/dev/null || true
+    chmod 0600 "$_btmp" 2>/dev/null || true
     mv -f "$_btmp" "$_bconf" 2>/dev/null || { rm -f "$_btmp" 2>/dev/null || true; return 1; }
     return 0
 }
@@ -2102,7 +2102,7 @@ handle_restore_conf() {
         printf 'No valid keys found in %s\n' "$_src" >&2
         return 1
     fi
-    chmod 0644 "$_tmp" 2>/dev/null || true
+    chmod 0600 "$_tmp" 2>/dev/null || true
     mv -f "$_tmp" /data/adb/e404_boot.conf || { rm -f "$_tmp"; return 1; }
     printf 'Restored %s settings from %s\n' "$_kept" "$_src"
 }
@@ -2159,6 +2159,10 @@ handle_check() {
     IO_RA=$(read_val /sys/block/sda/queue/read_ahead_kb)
     IO_ROT=$(read_val /sys/block/sda/queue/rotational)
     BPF_UNPRIV=$(read_val /proc/sys/kernel/unprivileged_bpf_disabled)
+    KPTR_RES=$(read_val /proc/sys/kernel/kptr_restrict)
+    DMESG_RES=$(read_val /proc/sys/kernel/dmesg_restrict)
+    PERF_PAR=$(read_val /proc/sys/kernel/perf_event_paranoid)
+    PTRACE_SC=$(read_val /proc/sys/kernel/yama/ptrace_scope)
     ZRAM_ALG=$(read_val /sys/block/zram0/comp_algorithm)
     ZRAM_BD=$(read_val /sys/block/zram0/backing_dev)
     VM_SWAP=$(read_val /proc/sys/vm/swappiness)
@@ -2196,6 +2200,7 @@ handle_check() {
         "${C} ╚═════════════════════════════════════════════════════════╝${N}" \
         "  ${W}Kernel    :${N} $(uname -r)" \
         "  ${W}SELinux   :${N} ${SE_STATE} | unpriv_bpf_disabled=${BPF_UNPRIV:-N/A}" \
+        "  ${W}SecCtl    :${N} kptr=${KPTR_RES:-N/A} | dmesg=${DMESG_RES:-N/A} | perf=${PERF_PAR:-N/A} | ptrace=${PTRACE_SC:-N/A}" \
         "  ${W}Network   :${N} TCP=${TCP_CC:-N/A} | Qdisc=${DEF_QD:-N/A} | SCH_CAKE=${CAKE_STAT}" \
         "  ${W}MGLRU/THP :${N} mglru=${MGLRU_EN:-N/A} (ttl=${MGLRU_TTL:-N/A}ms) | thp=${THP_EN:-N/A}" \
         "  ${W}PSI Mem   :${N} ${PSI_MEM:-N/A}" \

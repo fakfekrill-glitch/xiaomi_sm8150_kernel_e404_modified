@@ -279,9 +279,44 @@ input[type="range"] {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(12, 9, 15, 0.36) 0%, rgba(12, 9, 15, 0.18) 38%, rgba(12, 9, 15, 0.86) 100%),
-    linear-gradient(90deg, rgba(12, 9, 15, 0.56) 0%, rgba(12, 9, 15, 0.12) 60%, rgba(12, 9, 15, 0.42) 100%);
+    linear-gradient(180deg, rgba(12, 9, 15, 0.34) 0%, rgba(12, 9, 15, 0.16) 36%, rgba(10, 8, 13, 0.90) 100%),
+    linear-gradient(90deg, rgba(12, 9, 15, 0.62) 0%, rgba(12, 9, 15, 0.14) 58%, rgba(12, 9, 15, 0.44) 100%);
   pointer-events: none;
+}
+
+.hero-vid-btn {
+  position: absolute;
+  top: max(10px, var(--window-inset-top, env(safe-area-inset-top, 10px)));
+  left: 12px;
+  z-index: 2;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(18, 14, 22, 0.72);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  transition: transform 60ms var(--spring-snap), border-color 85ms ease, background-color 85ms ease;
+}
+
+.hero-vid-btn:active {
+  transform: scale(0.95);
+}
+
+.hero-vid-btn[aria-pressed="true"] {
+  background: rgba(190, 24, 93, 0.84);
+  border-color: rgba(255, 209, 230, 0.75);
+}
+
+.hero-vid-btn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .vector-hero-side {
@@ -931,10 +966,44 @@ input[type="range"] {
   color: var(--warn-text);
 }
 
+.status-pill[data-tone="danger"] {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
 .status-pill[data-tone="neutral"] {
   background: var(--group-well);
   color: var(--text-muted);
   border: 1px solid var(--divider);
+}
+
+.bat-head-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.bat-temp-banner {
+  margin: 8px 0 0;
+  padding: 8px 11px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  border: 1px solid transparent;
+}
+
+.bat-temp-banner[data-tone="warn"] {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  border-color: var(--warn-text);
+}
+
+.bat-temp-banner[data-tone="danger"] {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: var(--danger-text);
 }
 
 /* Machined matte cards contrasting against glass header */
@@ -1998,7 +2067,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vector-hero-video {
+  .vector-hero-video,
+  .hero-vid-btn {
     display: none !important;
   }
 

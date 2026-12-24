@@ -1,6 +1,6 @@
 {
-  "version": "v8.1",
-  "versionCode": 81,
-  "zipUrl": "https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases/download/WebUI-v8.1/E404-Kernel-Module-WebUI.zip",
-  "changelog": "https://raw.githubusercontent.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/main-susfs/README.md"
+  "version": "v8.2",
+  "versionCode": 82,
+  "zipUrl": "https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases/download/WebUI-v8.2/E404-Kernel-Module-WebUI.zip",
+  "changelog": "https://raw.githubusercontent.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/main-susfs/module_changelog.md"
 }

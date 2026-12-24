@@ -47,6 +47,7 @@
 - Обновлен дизайн WebUI `v8.0`: шапка-баннер, нижняя панель навигации, сетка 2x2, вертикальная лента коммитов, `page-cluster` в 4 столбца, укороченные метки на 12 языках и оптимизация плавности (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` и workflow GitHub Actions обновлены.
 - Исправлено ложное предупреждение о старом ядре на `R8.0`: путь KCAL переведен на `/sys/module/msm_drm/parameters` (с откатом к `msm_kcal_compat`), добавлен резервный путь `qti_haptics/parameters/vmax_mv_override` (`Auto` при `0`), а необязательные узлы отделены от проверки ядра.
+- WebUI `v8.2` переключает окно обновления BakaSU на `module_changelog.md`, добавляет кнопку паузы `banner.mp4`, предупреждения о температуре батареи (`40.0 C` / `43.0 C`), проверку `SecCtl`, адаптивный опрос, права `0600` на `e404_boot.conf`, скрипт `apply_ksu_susfs_patch.sh` и фильтр CI `detect-changes` (`289` ключей).
 - WebUI `v8.1` добавляет зацикленный видео-баннер без звука (`scripts/webui/banner.mp4`, `806 KB`, `960x540`, `24fps`, `7.5s`, запасной `banner.jpg`, автопауза и `prefers-reduced-motion`) и горячую установку BakaSU без перезагрузки (`MODULE_HOT_INSTALL_REQUEST=true`, `skip_mount`, `versionCode=81`, тег `WebUI-v8.1`). На `R8.0` достаточно обновить `E404-Kernel-Module-WebUI.zip`.
 - Размер обоих ZIP ядра уменьшен с `31.85 MB` до `15.82 MB` (`-50.3%`) за счет удаления дублей `*-Image`/`*-dtb` и исключения 5 бинарников AnyKernel3, не используемых на `vayu`.
 

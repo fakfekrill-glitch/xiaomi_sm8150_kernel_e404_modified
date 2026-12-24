@@ -47,6 +47,7 @@ Cả hai bản ZIP kernel đều kèm WebUI `v8.0` trong `tools/`. Hãy flash `E
 - Thiết kế lại WebUI `v8.0` với hero banner, thanh đáy liquid-glass, lưới 2x2, chủ đề tối sakura / sáng hồng nhạt, dòng thời gian commit dọc, `page-cluster` 4 cột, nhãn ngắn 12 ngôn ngữ và tối ưu giảm giật (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - Cập nhật WebUI `v8.0` và GitHub Actions CI.
 - Sửa lỗi báo nhầm kernel cũ trên `R8.0`: đổi đường dẫn KCAL sang `/sys/module/msm_drm/parameters` (dự phòng `msm_kcal_compat`), thêm dự phòng `qti_haptics/parameters/vmax_mv_override` (hiện `Auto` khi bằng `0`) và tách các node tùy chọn khỏi kiểm tra lõi.
+- WebUI `v8.2` trỏ hộp cập nhật BakaSU tới `module_changelog.md`, thêm nút tạm dừng `banner.mp4`, cảnh báo nhiệt độ pin (`40.0 C` / `43.0 C`), kiểm tra `SecCtl`, polling thích ứng, quyền `0600` cho `e404_boot.conf`, `apply_ksu_susfs_patch.sh` và bộ lọc CI `detect-changes` (`289` khóa).
 - WebUI `v8.1` thêm banner video lặp không tiếng (`scripts/webui/banner.mp4`, `806 KB`, `960x540`, `24fps`, `7.5s`, dự phòng `banner.jpg`, tự tạm dừng và hỗ trợ `prefers-reduced-motion`) cùng cài nóng BakaSU không cần khởi động lại (`MODULE_HOT_INSTALL_REQUEST=true`, `skip_mount`, `versionCode=81`, tag `WebUI-v8.1`). Nếu đã ở `R8.0`, chỉ cần cập nhật `E404-Kernel-Module-WebUI.zip`.
 - Giảm cả hai bản ZIP kernel từ `31.85 MB` xuống `15.82 MB` (`-50.3%`) bằng cách bỏ bản sao trùng `*-Image`/`*-dtb` và loại trừ 5 binary AnyKernel3 không dùng trên `vayu`.
 

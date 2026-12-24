@@ -21,6 +21,13 @@
       </video>
       <div class="vector-hero-scrim" aria-hidden="true"></div>
 
+      <button type="button" id="btn-hero-vid" class="hero-vid-btn" aria-pressed="false" aria-label="Pause banner video" title="Pause banner">
+        <svg id="icon-hero-vid" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="6" y="5" width="4" height="14" rx="1"/>
+          <rect x="14" y="5" width="4" height="14" rx="1"/>
+        </svg>
+      </button>
+
       <div class="vector-hero-side">
         <button type="button" id="btn-theme" class="hero-icon-btn" aria-pressed="true" aria-label="Switch to light mode">
           <span class="theme-icon" id="theme-icon" aria-hidden="true"></span>
@@ -53,7 +60,7 @@
           </svg>
         </div>
         <div class="brand-copy">
-          <h1 class="brand-title">E404 Kernel <span class="ver-tag" id="brand-ver-tag">v8.1</span></h1>
+          <h1 class="brand-title">E404 Kernel <span class="ver-tag" id="brand-ver-tag">v8.2</span></h1>
           <p class="brand-sub" id="device-subtitle">POCO X3 Pro (vayu)</p>
         </div>
       </div>
@@ -173,7 +180,10 @@
                   <span class="tile-label" data-i18n="batteryLabel">Battery &amp; charging</span>
                   <div class="tile-value mono" id="val-bat-main">--%</div>
                 </div>
-                <span class="tile-detail mono" id="val-bat-detail">-- C | -- mA | --</span>
+                <div class="bat-head-meta">
+                  <span class="status-pill mono" id="badge-bat-temp" data-tone="neutral">-- C</span>
+                  <span class="tile-detail mono" id="val-bat-detail">-- mV | -- mA</span>
+                </div>
               </div>
               <div class="live-chart-box">
                 <div class="chart-title-row">
@@ -493,6 +503,7 @@
           <div class="inset-group">
             <div class="inset-row-block">
               <p class="group-caption mono" id="val-chg-summary">--</p>
+              <p class="bat-temp-banner" id="alert-bat-temp" role="status" hidden></p>
             </div>
             <div class="row-divider" aria-hidden="true"></div>
             <div class="inset-row">
@@ -1087,7 +1098,7 @@
     </main>
 
     <footer class="app-footer">
-      <p>E404 Kernel Control v8.1 | Maintainer: Dalu Raziq Hidayatullah</p>
+      <p>E404 Kernel Control v8.2 | Maintainer: Dalu Raziq Hidayatullah</p>
     </footer>
   </div>
 
