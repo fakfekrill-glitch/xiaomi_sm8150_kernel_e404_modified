@@ -47,7 +47,8 @@ Her iki çekirdek ZIP dosyası WebUI `v8.0` modülünü `tools/` altında barın
 - WebUI `v8.0` yenilendi: bannerlı üst alan, alt liquid-glass çubuk, 2x2 işlemler, sakura koyu / gül açık temalar, dikey commit zaman çizelgesi, 4 sütunlu `page-cluster`, 12 dilde kısa etiketler ve takılma azaltma (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` ve GitHub Actions CI güncellendi.
 - `R8.0` üzerindeki hatalı eski çekirdek uyarısı giderildi: KCAL yolu `/sys/module/msm_drm/parameters` (yedek `msm_kcal_compat`) yapıldı, `qti_haptics/parameters/vmax_mv_override` yedeği eklendi (`0` iken `Auto`) ve isteğe bağlı düğümler çekirdek kontrollerinden ayrıldı.
-- Yinelenen `*-Image`/`*-dtb` kopyaları kaldırılıp `vayu` üzerinde kullanılmayan 5 AnyKernel3 ikilisi hariç tutularak her iki çekirdek ZIP boyutu `31.85 MB` yerine `15.82 MB` (`-50.3%`) oldu. `R8.0` kuruluysa yalnızca `E404-Kernel-Module-WebUI.zip` dosyasını güncelleyin.
+- WebUI `v8.1`, sessiz döngüsel video banner (`scripts/webui/banner.mp4`, `806 KB`, `960x540`, `24fps`, `7.5s`, yedek `banner.jpg`, otomatik duraklatma ve `prefers-reduced-motion`) ve yeniden başlatmadan BakaSU sıcak kurulumunu (`MODULE_HOT_INSTALL_REQUEST=true`, `skip_mount`, `versionCode=81`, etiket `WebUI-v8.1`) ekler. `R8.0` kuruluysa yalnızca `E404-Kernel-Module-WebUI.zip` dosyasını güncelleyin.
+- Yinelenen `*-Image`/`*-dtb` kopyaları kaldırılıp `vayu` üzerinde kullanılmayan 5 AnyKernel3 ikilisi hariç tutularak her iki çekirdek ZIP boyutu `31.85 MB` yerine `15.82 MB` (`-50.3%`) oldu.
 
 Tam geçmiş, komutlar, sysfs ve derleme talimatları için [README.md](../README.md) dosyasına bakın.
 

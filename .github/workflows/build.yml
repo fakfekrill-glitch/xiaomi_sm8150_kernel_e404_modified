@@ -147,20 +147,22 @@ jobs:
           cat > mod/module.prop <<'EOF'
           id=e404_cli
           name=E404 Kernel Control & WebUI
-          version=v8.0
-          versionCode=80
+          version=v8.1
+          versionCode=81
           author=Dalu Raziq Hidayatullah
           description=BakaSU WebUI control panel and boot service for E404 Kernel (backend: /system/bin/e404).
           updateJson=https://raw.githubusercontent.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/main-susfs/module_update.json
           EOF
           cat > mod/customize.sh <<'EOF'
           #!/system/bin/sh
-          ui_print "- Installing E404 Kernel Control & WebUI (v8.0)..."
+          ui_print "- Installing E404 Kernel Control & WebUI (v8.1)..."
+          MODULE_HOT_INSTALL_REQUEST=true
+          touch "$MODPATH/skip_mount"
           set_perm "$MODPATH/system/bin/e404" 0 0 0755
           set_perm "$MODPATH/service.sh" 0 0 0755
           set_perm "$MODPATH/action.sh" 0 0 0755
           set_perm_recursive "$MODPATH/webroot" 0 0 0755 0644
-          ui_print "- Ready. Open the WebUI tab inside BakaSU / KernelSU Manager."
+          ui_print "- Hot install enabled on BakaSU v1.0.0+. Reopen the WebUI tab (no reboot needed)."
           EOF
           cat > mod/action.sh <<'EOF'
           #!/system/bin/sh
@@ -179,8 +181,8 @@ jobs:
             dist/*.zip
           cat > dist/module_update.json <<EOF
           {
-            "version": "v8.0",
-            "versionCode": 80,
+            "version": "v8.1",
+            "versionCode": 81,
             "zipUrl": "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/E404-Kernel-Module-WebUI.zip",
             "changelog": "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main-susfs/README.md"
           }

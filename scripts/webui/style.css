@@ -265,6 +265,16 @@ input[type="range"] {
   display: block;
 }
 
+.vector-hero-video {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.vector-hero-video.is-playing {
+  opacity: 1;
+}
+
 .vector-hero-scrim {
   position: absolute;
   inset: 0;
@@ -1988,6 +1998,10 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .vector-hero-video {
+    display: none !important;
+  }
+
   *,
   *::before,
   *::after {
