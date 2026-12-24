@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "generated_at": "2026-12-24T06:54:50Z",
+  "generated_at": "2026-12-24T08:26:03Z",
   "releases": [
     {
       "tag_name": "R8.0-SuSFS-v2.4.0",
       "name": "E404 R8.0 (SuSFS v2.4.0 + WebUI v8.0)",
-      "published_at": "2026-12-24T06:54:50Z",
+      "published_at": "2026-12-24T08:26:03Z",
       "html_url": "https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases/tag/R8.0-SuSFS-v2.4.0",
-      "body": "## E404 R8.0 + BakaSU WebUI v8.0 (vayu)\n\n- Backported `process_madvise` (syscall 440), `CONFIG_ZRAM_MULTI_COMP=y`, and F2FS ATGC (`atgc_enable=1`).\n- Default battery profile set to `0` (`5160 mAh` stock `vayu`), with `qpnp-fg-gen4.c` clamping SOC to `100%`.\n- Fixed `susfs_add_sus_type()` in Linux 4.14 `flex_array` branch of `KernelSU/kernel/selinux/sepolicy.c` and routed all `setprocattr` writes through `susfs_selinux_setprocattr()` in `security/selinux/hooks.c`.\n- Redesigned WebUI `v8.0` around the custom `E404` banner (`scripts/webui/banner.jpg`, `1120x630`): rounded hero header with `52px` right-edge controls, 2x2 quick-action grid, fixed liquid-glass 6-tab bottom dock, sakura-magenta dark and rose-alabaster light themes, 4-column `page-cluster` row, and vertical commit timeline.\n- Shortened labels across all 12 languages (`285` keys each) and added stutter reductions (`blur(8px) saturate(135%)` on 2 surfaces, `translate3d`, `contain: layout paint style`, `70ms` tab transitions, cached `Intl.DateTimeFormat`, `chartCache`, `lastCompatKey`).\n- Added automatic old-kernel detection and per-control disabling in WebUI `v8.0`, plus `updateJson` (`module_update.json`) for BakaSU Manager updates.\n- Added WebUI controls for `bgblock`, `io`, `vib`, `fastune`, `pausechg`, `zram_recomp`, `f2fs_atgc`, and boot config backup/restore.\n- Cleaned flashing and CLI ASCII banners to plain `E404` (no `R6`/`R7`/`R8` tags), replaced README top ASCII art with `media/e404_banner.jpg` (`1600x900`), and added the BRENE `v0.0.79+` setup guide across all 12 READMEs.\n",
+      "body": "## E404 R8.0 + BakaSU WebUI v8.0 (vayu)\n\nAlready running `R8.0` (Dec 23 BPF or Dec 24 NON-BPF)? You do not need to re-flash the kernel zip; the `Image` and `dtb` binaries are identical (`BPF` CRC `5f9d22a5`, `NON-BPF` CRC `b6e7838d`, `dtb` CRC `ba13ec42`). Only update `E404-Kernel-Module-WebUI.zip` in BakaSU Manager. Users still on `R7.x` should flash the matching `15.82 MB` kernel zip in recovery.\n\n### WebUI fixes and packaging (latest update)\n- Fixed false `Older kernel detected` banner on `R8.0` by switching KCAL detection to `/sys/module/msm_drm/parameters` (with `msm_kcal_compat` fallback) in both `scripts/webui/app.js` and `scripts/e404`.\n- Added `/sys/module/qti_haptics/parameters/vmax_mv_override` as a vibrator fallback (shows `Auto` when set to `0`).\n- Split `getKernelCompat()` into core kernel checks and optional hardware/ROM nodes (`KCAL`, `Vibrator mV`, `HBM`, `DT2W`, `UFS WriteBooster`, `Pause Charge`). Missing optional nodes disable only their own control without flagging `R8.0` as an older kernel.\n- Cut both kernel zip sizes from `31.85 MB` to `15.82 MB` (`-50.3%`) in `compile.sh` and `.github/workflows/build.yml` by dropping duplicate `${TARGET}-Image`/`${TARGET}-dtb` copies and excluding 5 AnyKernel3 binaries unused on `vayu` (`snapshotupdater_static`, `httools_static`, `lptools_static`, `fec`, `magiskpolicy`).\n\n### Kernel and SELinux (`R8.0`)\n- Backported `process_madvise` (syscall `440`, native and compat), `CONFIG_ZRAM_MULTI_COMP=y` (default secondary compressor `zstd`), and F2FS ATGC (`atgc_enable=1`, `atgc_age_weight=60`, `atgc_age_threshold=604800`).\n- Set default battery profile to `0` (`5160 mAh` stock `vayu`), with `qpnp-fg-gen4.c` clamping SOC to `100%` and honoring `batt_capacity_mah` overrides.\n- Fixed missing `susfs_add_sus_type()` in the Linux 4.14 `flex_array` branch of `KernelSU/kernel/selinux/sepolicy.c` (kept locally; submodule remote points upstream to `Baka-SU/BakaSU`) and routed all `setprocattr` writes through `susfs_selinux_setprocattr()` in `security/selinux/hooks.c`.\n- Kept `drivers/base/power/wakeup.c` stock (no wakelock blocker or aggressive deep sleep) so notifications arrive on time.\n\n### BakaSU WebUI `v8.0` and docs\n- Redesigned UI around the custom `E404` banner (`scripts/webui/banner.jpg`, `1120x630`): rounded hero header with aligned `52px` right-edge controls, 2x2 quick-action grid, fixed liquid-glass 6-tab bottom dock, toast above the dock (`2` `backdrop-filter` surfaces total), sakura-magenta dark and rose-alabaster light themes, custom range sliders, single-row 4-column `page-cluster` selector, and vertical commit timeline.\n- Shortened labels across all 12 languages (`285` keys each) and added stutter reductions (`blur(8px) saturate(135%)`, `translate3d`, `will-change: transform` on bottom dock only, `contain: layout paint style`, `touch-action: manipulation`, `70ms` tab transitions, cached `Intl.DateTimeFormat`, `chartCache`, `lastCompatKey`).\n- Added controls for `bgblock`, `io`, `vib`, `fastune`, `pausechg`, `zram_recomp`, `f2fs_atgc`, boot config backup/restore, automatic old-kernel detection, and `updateJson` (`module_update.json`).\n- Cleaned flashing and CLI ASCII banners to plain `E404` (no `R6`/`R7`/`R8` tags), replaced README top ASCII art with `media/e404_banner.jpg` (`1600x900`), and added the BRENE `v0.0.79+` setup guide across all 12 READMEs.\n",
       "prerelease": false,
       "author": {
         "login": "fakfekrill-glitch"
@@ -15,22 +15,22 @@
       "assets": [
         {
           "name": "RE404-VAYU-ResukiSU-SuSFS-BPF.zip",
-          "size": 31851333,
-          "sha256": "72e6c80c56a21833bb4bc451071270e07b997babebe4deccc463f36c2ca77710",
+          "size": 15823252,
+          "sha256": "a700c8b5c6387b8eb8fd338d607a993d0d65834f00a7bc30b0b427e7935dee91",
           "download_count": 0,
           "browser_download_url": "https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases/download/R8.0-SuSFS-v2.4.0/RE404-VAYU-ResukiSU-SuSFS-BPF.zip"
         },
         {
           "name": "RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip",
-          "size": 31851151,
-          "sha256": "ce81b72dfebeb7f3f97e1d1e3664c0e49c64595955274e5e7d19aff66a206174",
+          "size": 15823281,
+          "sha256": "b73e149a2971101db44fdf56f349785b1337d7891e73c17cc00ef768321c8510",
           "download_count": 0,
           "browser_download_url": "https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases/download/R8.0-SuSFS-v2.4.0/RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip"
         },
         {
           "name": "E404-Kernel-Module-WebUI.zip",
-          "size": 272340,
-          "sha256": "60efbc62560100b1a3a31f374e36fe0365c94946a3bf9ae8b1029016d4429995",
+          "size": 270743,
+          "sha256": "79e75b5102eaca95e23de9be174017366cb36ccf97e7f9c9c1cb7f6cc291721d",
           "download_count": 0,
           "browser_download_url": "https://github.com/fakfekrill-glitch/xiaomi_sm8150_kernel_e404_modified/releases/download/R8.0-SuSFS-v2.4.0/E404-Kernel-Module-WebUI.zip"
         }

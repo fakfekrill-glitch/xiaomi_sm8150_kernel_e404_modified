@@ -107,9 +107,7 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$RUNNER_TEMP/AnyKernel3"
           AK3="$RUNNER_TEMP/AnyKernel3"
           cp out/arch/arm64/boot/Image "$AK3/Image"
-          cp out/arch/arm64/boot/Image "$AK3/${{ matrix.prefix }}-Image"
           cp out/arch/arm64/boot/dtb.img "$AK3/dtb"
-          cp out/arch/arm64/boot/dtb.img "$AK3/${{ matrix.prefix }}-dtb"
           mkdir -p "$AK3/tools/webroot"
           cp scripts/e404 "$AK3/tools/e404"
           cp scripts/e404_service.sh "$AK3/tools/service.sh"
@@ -118,7 +116,7 @@ jobs:
           sed -i 's/^device.name1=.*/device.name1=vayu/' "$AK3/anykernel.sh"
           sed -i 's/^device.name2=.*/device.name2=/' "$AK3/anykernel.sh"
           sed -i 's/^do.devicecheck=.*/do.devicecheck=1/' "$AK3/anykernel.sh"
-          (cd "$AK3" && zip -r9 "$GITHUB_WORKSPACE/${{ matrix.zip_name }}" META-INF/ tools/ anykernel.sh Image dtb "${{ matrix.prefix }}-Image" "${{ matrix.prefix }}-dtb")
+          (cd "$AK3" && zip -r9 "$GITHUB_WORKSPACE/${{ matrix.zip_name }}" META-INF/ tools/ anykernel.sh Image dtb -x "tools/snapshotupdater_static" "tools/httools_static" "tools/lptools_static" "tools/fec" "tools/magiskpolicy")
 
       - name: Upload kernel artifact
         uses: actions/upload-artifact@v4

@@ -235,7 +235,8 @@ EOF
     fi
     rm -f "$BASE_DIR/$ZIP_NAME"
     rm -f "$AK3_DIR"/*dtbo*
-    zip -r9 "$BASE_DIR/$ZIP_NAME" META-INF/ tools/ anykernel.sh banner* Image dtb "${TARGET}"*-Image "${TARGET}"*-dtb
+    zip -r9 "$BASE_DIR/$ZIP_NAME" META-INF/ tools/ anykernel.sh banner* Image dtb \
+        -x "tools/snapshotupdater_static" "tools/httools_static" "tools/lptools_static" "tools/fec" "tools/magiskpolicy"
     cd "$KERNEL_DIR" || exit 1
 }
 
@@ -349,9 +350,7 @@ makebuild() {
 
     echo "-- Copying files to AnyKernel3 --"
     rm -f "$AK3_DIR"/*Image "$AK3_DIR"/*dtb* "$AK3_DIR"/*dtbo*
-    cp "$K_IMG" "$AK3_DIR/${TARGET}-Image"
     cp "$K_IMG" "$AK3_DIR/Image"
-    cp "$K_DTB" "$AK3_DIR/${TARGET}-dtb"
     cp "$K_DTB" "$AK3_DIR/dtb"
     if [[ -f "$KERNEL_DIR/scripts/e404" ]]; then
         mkdir -p "$AK3_DIR/tools"

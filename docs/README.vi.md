@@ -46,6 +46,8 @@ Cả hai bản ZIP kernel đều kèm WebUI `v8.0` trong `tools/`. Hãy flash `E
 - Làm gọn banner ASCII khi flash và CLI chỉ còn `E404` (bỏ nhãn `R6`/`R7`/`R8`); phần đầu README dùng ảnh banner `media/e404_banner.jpg` (`1600x900`).
 - Thiết kế lại WebUI `v8.0` với hero banner, thanh đáy liquid-glass, lưới 2x2, chủ đề tối sakura / sáng hồng nhạt, dòng thời gian commit dọc, `page-cluster` 4 cột, nhãn ngắn 12 ngôn ngữ và tối ưu giảm giật (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - Cập nhật WebUI `v8.0` và GitHub Actions CI.
+- Sửa lỗi báo nhầm kernel cũ trên `R8.0`: đổi đường dẫn KCAL sang `/sys/module/msm_drm/parameters` (dự phòng `msm_kcal_compat`), thêm dự phòng `qti_haptics/parameters/vmax_mv_override` (hiện `Auto` khi bằng `0`) và tách các node tùy chọn khỏi kiểm tra lõi.
+- Giảm cả hai bản ZIP kernel từ `31.85 MB` xuống `15.82 MB` (`-50.3%`) bằng cách bỏ bản sao trùng `*-Image`/`*-dtb` và loại trừ 5 binary AnyKernel3 không dùng trên `vayu`. Nếu đã ở `R8.0`, chỉ cần cập nhật `E404-Kernel-Module-WebUI.zip`.
 
 Xem [README.md](../README.md) để đọc lịch sử đầy đủ, lệnh backend, sysfs và cách biên dịch.
 

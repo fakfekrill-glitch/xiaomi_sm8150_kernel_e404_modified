@@ -281,8 +281,15 @@ handle_hbm() {
     [ "$b" = "1" ] && printf 'Display HBM (Outdoor): On\n' || printf 'Display HBM (Outdoor): Off\n'
 }
 
+find_kcal_dir() {
+    for _kd in /sys/module/msm_drm/parameters /sys/module/msm_kcal_compat/parameters; do
+        [ -e "$_kd/kcal_red" ] && { printf '%s' "$_kd"; return 0; }
+    done
+    return 1
+}
+
 kcal_write_all() {
-    _kdir="/sys/module/msm_kcal_compat/parameters"
+    _kdir=$(find_kcal_dir) || { printf 'KCAL: sysfs directory not found\n' >&2; return 1; }
     write_node "$_kdir/kcal_red" "$1" "KCAL Red" || return 1
     write_node "$_kdir/kcal_green" "$2" "KCAL Green" || return 1
     write_node "$_kdir/kcal_blue" "$3" "KCAL Blue" || return 1
@@ -293,11 +300,10 @@ kcal_write_all() {
 }
 
 handle_kcal() {
-    _kdir="/sys/module/msm_kcal_compat/parameters"
-    if [ ! -d "$_kdir" ]; then
-        printf 'KCAL: sysfs directory not found (%s)\n' "$_kdir" >&2
+    _kdir=$(find_kcal_dir) || {
+        printf 'KCAL: sysfs directory not found (/sys/module/msm_drm/parameters)\n' >&2
         return 1
-    fi
+    }
     if [ -z "$1" ]; then
         kr=$(read_val "$_kdir/kcal_red")
         kg=$(read_val "$_kdir/kcal_green")
@@ -1820,7 +1826,8 @@ find_vib_node() {
         /sys/class/leds/vibrator/vmax_mv \
         /sys/devices/platform/soc/*vibrator*/leds/vibrator/vmax_mv \
         /sys/devices/platform/soc/*vib*/leds/vibrator/vmax_mv \
-        /sys/class/timed_output/vibrator/vmax_mv; do
+        /sys/class/timed_output/vibrator/vmax_mv \
+        /sys/module/qti_haptics/parameters/vmax_mv_override; do
         [ -e "$_vn" ] && { printf '%s' "$_vn"; return 0; }
     done
     return 1
@@ -2166,9 +2173,9 @@ handle_check() {
     THP_EN=$(extract_comp_algo /sys/kernel/mm/transparent_hugepage/enabled)
     _hbm_n=$(find_hbm_node 2>/dev/null)
     HBM_VAL=$([ -n "$_hbm_n" ] && read_val "$_hbm_n" || echo "N/A")
-    _kdir="/sys/module/msm_kcal_compat/parameters"
+    _kdir=$(find_kcal_dir 2>/dev/null || echo "")
     KCAL_RGB="N/A"
-    [ -r "$_kdir/kcal_red" ] && KCAL_RGB="$(read_val "$_kdir/kcal_red")/$(read_val "$_kdir/kcal_green")/$(read_val "$_kdir/kcal_blue")"
+    [ -n "$_kdir" ] && [ -r "$_kdir/kcal_red" ] && KCAL_RGB="$(read_val "$_kdir/kcal_red")/$(read_val "$_kdir/kcal_green")/$(read_val "$_kdir/kcal_blue")"
     _udir=$(find_ufs_dir 2>/dev/null)
     WB_INFO="N/A"
     [ -n "$_udir" ] && WB_INFO="on=$(read_val "$_udir/wb_on") avail=$(read_val "$_udir/wb_avail_buf") life=$(read_val "$_udir/wb_life_time_est")"

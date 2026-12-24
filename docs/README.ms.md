@@ -47,6 +47,8 @@ Kedua-dua zip kernel membawa modul WebUI `v8.0` dalam `tools/`. Flash `E404-Kern
 - Banner ASCII flash dan CLI dibersihkan kepada `E404` sahaja tanpa label `R6`/`R7`/`R8`; bahagian atas README menggunakan banner grafik `media/e404_banner.jpg` (`1600x900`).
 - WebUI `v8.0` direka semula dengan hero banner (`scripts/webui/banner.jpg`), bar navigasi bawah liquid-glass, grid 2x2, tema gelap magenta sakura / terang rose-alabaster, timeline commit menegak, baris `page-cluster` 4 lajur, label ringkas 12 bahasa, serta pengurangan stutter (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` menambah `bgblock`, `io`, `vib`, `fastune`, `pausechg`, `zram_recomp`, `f2fs_atgc`, backup/restore, pengesanan kernel lama, dan CI GitHub Actions.
+- Membaiki amaran palsu kernel lama pada `R8.0` (laluan KCAL ke `/sys/module/msm_drm/parameters` dengan sandaran `msm_kcal_compat`, sandaran `qti_haptics/parameters/vmax_mv_override`, serta pengasingan nod pilihan hardware/ROM daripada semakan teras).
+- Saiz kedua-dua zip kernel dikurangkan daripada `31.85 MB` kepada `15.82 MB` (`-50.3%`) dengan membuang salinan pendua `*-Image`/`*-dtb` dan mengecualikan 5 binari AnyKernel3 yang tidak dipakai pada `vayu`. Pengguna `R8.0` sedia ada hanya perlu mengemas kini `E404-Kernel-Module-WebUI.zip`.
 
 Rujuk [README.md](../README.md) untuk sejarah penuh, arahan backend, jadual `sysfs`, dan panduan binaan.
 

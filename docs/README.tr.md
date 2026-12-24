@@ -46,6 +46,8 @@ Her iki çekirdek ZIP dosyası WebUI `v8.0` modülünü `tools/` altında barın
 - Flaşlama ve CLI ASCII afişleri `R6`/`R7`/`R8` etiketi olmadan yalnızca `E404` olarak sadeleştirildi; README üstünde `media/e404_banner.jpg` (`1600x900`) bannerı kullanılıyor.
 - WebUI `v8.0` yenilendi: bannerlı üst alan, alt liquid-glass çubuk, 2x2 işlemler, sakura koyu / gül açık temalar, dikey commit zaman çizelgesi, 4 sütunlu `page-cluster`, 12 dilde kısa etiketler ve takılma azaltma (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` ve GitHub Actions CI güncellendi.
+- `R8.0` üzerindeki hatalı eski çekirdek uyarısı giderildi: KCAL yolu `/sys/module/msm_drm/parameters` (yedek `msm_kcal_compat`) yapıldı, `qti_haptics/parameters/vmax_mv_override` yedeği eklendi (`0` iken `Auto`) ve isteğe bağlı düğümler çekirdek kontrollerinden ayrıldı.
+- Yinelenen `*-Image`/`*-dtb` kopyaları kaldırılıp `vayu` üzerinde kullanılmayan 5 AnyKernel3 ikilisi hariç tutularak her iki çekirdek ZIP boyutu `31.85 MB` yerine `15.82 MB` (`-50.3%`) oldu. `R8.0` kuruluysa yalnızca `E404-Kernel-Module-WebUI.zip` dosyasını güncelleyin.
 
 Tam geçmiş, komutlar, sysfs ve derleme talimatları için [README.md](../README.md) dosyasına bakın.
 

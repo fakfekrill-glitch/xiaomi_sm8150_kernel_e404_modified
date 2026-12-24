@@ -46,6 +46,8 @@ Beide Kernel-ZIPs enthalten WebUI `v8.0` unter `tools/`. Bei verschlüsseltem `/
 - ASCII-Banner für Flashing und CLI auf reines `E404` ohne `R6`/`R7`/`R8` bereinigt; alle READMEs zeigen oben `media/e404_banner.jpg` (`1600x900`).
 - WebUI `v8.0` neu gestaltet mit Banner-Header, unterer Liquid-Glass-Navigation, 2x2-Aktionen, Sakura-Dunkel / Rosé-Hell-Themes, vertikaler Commit-Zeitleiste, 4-spaltigem `page-cluster`, kurzen Labels in 12 Sprachen und Ruckel-Optimierungen (`blur(8px) saturate(135%)`, `translate3d`, `contain: layout paint style`, `chartCache`, `lastCompatKey`).
 - WebUI `v8.0` und GitHub-Actions-Workflow aktualisiert.
+- Fehlwarnung vor altem Kernel unter `R8.0` behoben: KCAL nutzt nun `/sys/module/msm_drm/parameters` (Fallback `msm_kcal_compat`), `qti_haptics/parameters/vmax_mv_override` ergänzt (`Auto` bei `0`), optionale Knoten von den Kernprüfungen getrennt.
+- Beide Kernel-ZIPs von `31.85 MB` auf `15.82 MB` (`-50.3%`) verkleinert, indem doppelte `*-Image`/`*-dtb`-Kopien entfernt und 5 auf `vayu` ungenutzte AnyKernel3-Binaries ausgeschlossen wurden. Wer bereits `R8.0` nutzt, muss nur `E404-Kernel-Module-WebUI.zip` aktualisieren.
 
 Vollständiges Changelog, Backend-Befehle, `sysfs` und Bauanleitung stehen in [README.md](../README.md).
 

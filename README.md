@@ -116,7 +116,8 @@ Every setting lives in the BakaSU / KernelSU WebUI module (`e404_cli`). `/data/a
 `module.prop` now includes `updateJson` pointing to `module_update.json`, so BakaSU Manager shows the Update button for `e404_cli`. If a user updates the WebUI module to `v8.0` while still running an older kernel (such as `R7.x` or a non-E404 kernel), the WebUI probes the live `sysfs` nodes instead of trusting `uname -r`:
 - Shows a warning banner listing the unavailable controls, with a button that opens the Updates tab.
 - Disables only the controls missing from the running kernel (for example `ZRAM Recomp` and `F2FS ATGC` on `R7.x`), while older controls that exist keep working.
-- Adjusts the header tag (`<R8` on older E404, `R8` on R8+, `v8.0` in preview or non-E404) and flags the kernel mismatch in the Updates tab instead of reporting it as up to date.
+- Adjusts the header tag (`<R8` on older E404, `R8` on R8+, `v8.0` in preview or non-E404) and flags kernel mismatches in the Updates tab instead of reporting them as up to date.
+- Splits probes into core kernel-version checks and optional hardware/ROM nodes (`KCAL`, `Vibrator mV`, `HBM`, `DT2W`, `UFS WriteBooster`, `Pause Charge`) so missing optional nodes disable only their own control without triggering the older-kernel warning on `R8.0`.
 
 ### Visual layout and responsiveness
 The `v8.0` interface replaces the earlier top tab bar with a layout anchored to the custom `E404` banner:
@@ -159,7 +160,9 @@ BakaSU WebUI (`v8.0`) and CI:
 - Shortened bottom-nav and control labels across all 12 languages (`285` keys each) to avoid wrapping on narrow screens.
 - Trimmed stutter with `blur(8px) saturate(135%)` capped to 2 surfaces, `translate3d`, `will-change: transform` on the bottom dock only, `contain: layout paint style`, `touch-action: manipulation`, `70ms` tab transitions, cached `Intl.DateTimeFormat`, `chartCache` SVG redraw skipping, and `lastCompatKey` gating.
 - Added controls for `bgblock`, `io` (`sched`/`ra`/`nr`), vibrator `vmax_mv` (`1504` to `3544 mV`), `fastune` (`boost_ms`, `big_prime`), `pausechg` (`input_suspend`, not persisted across reboot), `zram_recomp`, `f2fs_atgc`, and boot config backup/restore.
-- Added live kernel capability probing (`STATIC_CMD`) that detects older kernels (`R7.x` or non-E404), shows a warning banner, and disables only the controls missing from the running kernel.
+- Added live kernel capability probing (`STATIC_CMD`) that detects older kernels (`R7.x` or non-E404), shows a warning banner for missing core features, and disables only the controls missing from the running kernel.
+- Fixed false `Older kernel detected` warnings on `R8.0`: switched KCAL lookup to `/sys/module/msm_drm/parameters` (with `msm_kcal_compat` fallback) in both `app.js` and `scripts/e404`, added `/sys/module/qti_haptics/parameters/vmax_mv_override` fallback (displaying `Auto` at `0`), and separated optional hardware/ROM nodes from core kernel checks.
+- Cut both kernel zip sizes from `31.85 MB` to `15.82 MB` (`-50.3%`) in `compile.sh` and `.github/workflows/build.yml` by dropping duplicate `${TARGET}-Image`/`${TARGET}-dtb` copies (same CRC-32 as `Image`/`dtb`) and excluding 5 AnyKernel3 binaries unused on `vayu` (`snapshotupdater_static`, `httools_static`, `lptools_static`, `fec`, `magiskpolicy`). Users already on `R8.0` only need to update `E404-Kernel-Module-WebUI.zip`.
 - Added `module_update.json` and `updateJson` in `module.prop` so BakaSU Manager surfaces the Update button for `e404_cli`.
 - Updated `Updates` tab to read static `update.json` first with GitHub API fallback and SHA-256 copy buttons.
 - Added `scripts/gen_update_json.py` and `.github/workflows/build.yml` (unignored `.github/workflows/` in `.gitignore`) matching the exact native BakaSU module zip layout.
