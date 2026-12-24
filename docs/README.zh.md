@@ -47,6 +47,7 @@
 - WebUI `v8.0` 重构为横幅顶栏 + 底部液态玻璃导航、2x2 快捷操作、樱粉暗色 / 玫瑰浅色主题、纵向提交时间轴、单行 4 列 `page-cluster`、12 语言精简标签，并优化滚动与切换卡顿（`blur(8px) saturate(135%)`、`translate3d`、`contain: layout paint style`、`chartCache`、`lastCompatKey`）。
 - WebUI `v8.0` 新增 `bgblock`、`io`、`vib`、`fastune`、`pausechg`、`zram_recomp`、`f2fs_atgc`、配置备份/恢复、旧内核自动检测、`module_update.json` 以及 GitHub Actions 工作流。
 - 修复 `R8.0` 误报旧内核的问题：KCAL 路径改为 `/sys/module/msm_drm/parameters`（回退 `msm_kcal_compat`），增加 `qti_haptics/parameters/vmax_mv_override` 回退（值为 `0` 显示 `Auto`），并将硬件/ROM 可选节点与核心版本检测分离。
+- WebUI `v8.2` 将 BakaSU 更新弹窗指向 `module_changelog.md`，新增 `banner.mp4` 手动暂停按钮、电池温度提醒（`40.0 C` / `43.0 C`）、`SecCtl` 检查、自适应轮询、`e404_boot.conf` `0600` 权限、`apply_ksu_susfs_patch.sh` 与 CI `detect-changes` 过滤（`289` 键）。
 - WebUI `v8.1` 新增静音循环视频横幅（`scripts/webui/banner.mp4`，`806 KB`，`960x540`，`24fps`，`7.5s`，`banner.jpg` 作为静态回退，自动暂停及 `prefers-reduced-motion` 支持）和 BakaSU 热安装（`MODULE_HOT_INSTALL_REQUEST=true`、`skip_mount`、`versionCode=81`、标签 `WebUI-v8.1`），更新无需重启；已在 `R8.0` 上的用户只需更新 `E404-Kernel-Module-WebUI.zip`。
 - 两个内核 ZIP 从 `31.85 MB` 精简至 `15.82 MB`（`-50.3%`）：移除重复的 `*-Image`/`*-dtb`，打包时排除 `vayu` 未使用的 5 个 AnyKernel3 二进制文件。
 

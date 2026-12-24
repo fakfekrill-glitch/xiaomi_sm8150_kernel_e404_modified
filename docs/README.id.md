@@ -6,7 +6,7 @@
 
 Bahasa: [English](../README.md) | **Bahasa Indonesia** | [Bahasa Melayu](README.ms.md) | [中文](README.zh.md) | [日本語](README.ja.md) | [Русский](README.ru.md) | [Español](README.es.md) | [Português](README.pt.md) | [Türkçe](README.tr.md) | [Tiếng Việt](README.vi.md) | [Deutsch](README.de.md) | [Français](README.fr.md)
 
-Kernel Linux `4.14.356` kustom (terbaca `4.19.404R`) untuk POCO X3 Pro (`vayu`, Qualcomm Snapdragon 860 / `SM8150-AC`). Paket ini membawa ReSukiSU / BakaSU (`v1.0.0-7-gfa2d5e6d`, kode versi `35348`), SuSFS `v2.4.0` (kompatibel dengan BRENE `v0.0.79+` atau `susfs4ksu-module`), MGLRU, FAS, `process_madvise` (syscall `440`), `CONFIG_ZRAM_MULTI_COMP`, F2FS ATGC, UFS 3.1 WriteBooster, TCP BBRv3 dengan `fq_codel` dan `cake`, charging 7A / 33W+ dengan perbaikan QC3.5 dan USB-PD, serta modul kontrol BakaSU WebUI `v8.1`.
+Kernel Linux `4.14.356` kustom (terbaca `4.19.404R`) untuk POCO X3 Pro (`vayu`, Qualcomm Snapdragon 860 / `SM8150-AC`). Paket ini membawa ReSukiSU / BakaSU (`v1.0.0-7-gfa2d5e6d`, kode versi `35348`), SuSFS `v2.4.0` (kompatibel dengan BRENE `v0.0.79+` atau `susfs4ksu-module`), MGLRU, FAS, `process_madvise` (syscall `440`), `CONFIG_ZRAM_MULTI_COMP`, F2FS ATGC, UFS 3.1 WriteBooster, TCP BBRv3 dengan `fq_codel` dan `cake`, charging 7A / 33W+ dengan perbaikan QC3.5 dan USB-PD, serta modul kontrol BakaSU WebUI `v8.2`.
 
 ## Pilih file untuk di-flash
 
@@ -16,16 +16,16 @@ Hanya POCO X3 Pro (`vayu`) yang didukung. Skrip `AnyKernel3` membatasi `device.n
 |---|---|---|
 | `RE404-VAYU-ResukiSU-SuSFS-BPF.zip` | AOSP Android 15, 16, dan 17+ (teruji di crDroid 12.13 / Android 16) | Mengaktifkan `CONFIG_ANDROID_16_BPF=y` untuk `NetBpfLoad`, offload, dan tethering. |
 | `RE404-VAYU-ResukiSU-SuSFS-NON-BPF.zip` | AOSP Android 12, 13, dan 14, MIUI 12.5/13/14, serta HyperOS | Kompatibel dengan `netd` standar tanpa perubahan BPF Android 15/16+. |
-| `E404-Kernel-Module-WebUI.zip` | BakaSU / KernelSU Manager (`v8.1`) | Modul WebUI `e404_cli` mandiri dengan `service.sh`, backend internal `/system/bin/e404`, hot install BakaSU tanpa restart, dan `updateJson`. |
+| `E404-Kernel-Module-WebUI.zip` | BakaSU / KernelSU Manager (`v8.2`) | Modul WebUI `e404_cli` mandiri dengan `service.sh`, backend internal `/system/bin/e404`, hot install BakaSU tanpa restart, dan `updateJson` ke `module_changelog.md`. |
 
-Kedua zip kernel `R8.0` sudah menyertakan modul WebUI di folder `tools/` dan memasangnya ke `/data/adb/modules/e404_cli` saat `/data` terdekripsi waktu flash. Pasang `E404-Kernel-Module-WebUI.zip` (`v8.1`) lewat BakaSU / KernelSU Manager bila `/data` terkunci di recovery atau saat hanya update WebUI.
+Kedua zip kernel `R8.0` sudah menyertakan modul WebUI di folder `tools/` dan memasangnya ke `/data/adb/modules/e404_cli` saat `/data` terdekripsi waktu flash. Pasang `E404-Kernel-Module-WebUI.zip` (`v8.2`) lewat BakaSU / KernelSU Manager bila `/data` terkunci di recovery atau saat hanya update WebUI.
 
 ## Cara install step by step (POCO X3 Pro `vayu`)
 
 ### Persiapan
 - Pastikan codename HP adalah `vayu` (`getprop ro.product.device` atau cek di recovery).
 - Bootloader sudah unlock dan custom recovery (OrangeFox atau TWRP) sudah terpasang.
-- Siapkan zip kernel sesuai ROM (`BPF` atau `NON-BPF`) serta `E404-Kernel-Module-WebUI.zip` (`v8.1`) sebagai cadangan.
+- Siapkan zip kernel sesuai ROM (`BPF` atau `NON-BPF`) serta `E404-Kernel-Module-WebUI.zip` (`v8.2`) sebagai cadangan.
 - Sisakan baterai minimal 30% dan taruh file di penyimpanan internal, SD card, atau USB OTG.
 
 ### Langkah flash
@@ -36,7 +36,7 @@ Kedua zip kernel `R8.0` sudah menyertakan modul WebUI di folder `tools/` dan mem
 5. Geser untuk flash dan tunggu sampai muncul `[done] E404 Kernel flash complete.`. Jangan wipe `data` atau `system`.
 6. Pilih Reboot System. Boot pertama mungkin sedikit lebih lama.
 7. Pasang BakaSU / ReSukiSU Manager terbaru bila perlu, lalu buka tab Modules.
-8. Pastikan `E404 Kernel Control & WebUI` (`v8.1`) tampil dan tekan WebUI. Jika belum muncul, install `E404-Kernel-Module-WebUI.zip` dari tab tersebut (di BakaSU `v1.0.0+` langsung aktif tanpa restart).
+8. Pastikan `E404 Kernel Control & WebUI` (`v8.2`) tampil dan tekan WebUI. Jika belum muncul, install `E404-Kernel-Module-WebUI.zip` dari tab tersebut (di BakaSU `v1.0.0+` langsung aktif tanpa restart).
 9. Di tab Display WebUI, tekan Run check untuk mengecek SELinux, MGLRU, ZRAM, UFS WriteBooster, qdisc, FAS, DT2W, profil baterai, dan charging 7A.
 
 ### Pilihan BRENE atau susfs4ksu-module (opsional)
@@ -96,14 +96,14 @@ Ikuti langkah ini kalau mau mengatur SuSFS lewat BRENE, bukan lewat menu bawaan 
 
 Tab `ANDROID` dan `INFO` tidak dibahas di sini karena yang terverifikasi pada BRENE `v0.0.79` hanya 6 tab di atas. Biarkan kedua tab itu pada setelan bawaannya kecuali kamu memang butuh opsi di dalamnya.
 
-## Panel kontrol (BakaSU WebUI `v8.1`)
+## Panel kontrol (BakaSU WebUI `v8.2`)
 
 Semua pengaturan ada di modul WebUI `e404_cli`. Backend `/data/adb/modules/e404_cli/system/bin/e404` dipakai internal oleh WebUI dan `service.sh` (`E404_NO_SU=1`), tanpa pemasangan ke Termux atau `/data/local/tmp`.
 
 ### Deteksi otomatis kernel versi lama dan hot install
-`module.prop` menyertakan `updateJson` (`module_update.json`) sehingga tombol Update tampil di BakaSU Manager. `customize.sh` mengaktifkan `MODULE_HOT_INSTALL_REQUEST=true` dan membuat `skip_mount`, sehingga BakaSU `v1.0.0+` menukar modul langsung tanpa restart (tutup lalu buka ulang tab WebUI; manajer lama mengabaikan flag itu dan update saat reboot). `MODULE_HOT_RUN_SCRIPT` dibiarkan kosong agar setelan live tidak tertimpa.
+`module.prop` menyertakan `updateJson` (`module_update.json`) dengan `changelog` yang mengarah ke [module_changelog.md](../module_changelog.md), sehingga BakaSU Manager hanya menampilkan changelog modul (bukan seluruh README). `customize.sh` mengaktifkan `MODULE_HOT_INSTALL_REQUEST=true` dan membuat `skip_mount`, sehingga BakaSU `v1.0.0+` menukar modul langsung tanpa restart (tutup lalu buka ulang tab WebUI; manajer lama mengabaikan flag itu dan update saat reboot). `MODULE_HOT_RUN_SCRIPT` dibiarkan kosong agar setelan live tidak tertimpa.
 
-Jika pengguna memasang `v8.1` di kernel lama (seperti `R7.x` atau bukan E404), WebUI memeriksa node `sysfs` yang tersedia:
+Jika pengguna memasang `v8.2` di kernel lama (seperti `R7.x` atau bukan E404), WebUI memeriksa node `sysfs` yang tersedia:
 - Menampilkan banner peringatan berisi daftar fitur yang tidak tersedia, lengkap dengan tombol ke tab Updates.
 - Mematikan hanya kontrol yang tidak ada di kernel aktif (contohnya `ZRAM Recomp` dan `F2FS ATGC` pada `R7.x`), sementara fitur lama yang masih ada tetap jalan.
 - Mengubah label header (`<R8` untuk E404 lama, `R8` untuk R8+) dan menandai ketidakcocokan kernel di tab Updates.
@@ -112,11 +112,13 @@ Jika pengguna memasang `v8.1` di kernel lama (seperti `R7.x` atau bukan E404), W
 ### Tampilan dan responsivitas
 Header memakai banner bergerak `E404` dengan warna yang senada dengan tema:
 - Header hero melengkung penuh (`0 0 28px 28px`) memutar `scripts/webui/banner.mp4` (`806 KB`, `960x540`, `24fps`, `7.5s`, tanpa audio, crossfade maju `0.5s`) di atas `scripts/webui/banner.jpg` (`1120x630`, fallback instan dan poster), dengan scrim gelap serta tombol tema, bahasa, dan `Live` selebar `52px` di kanan. `E404_WebUI_Preview.html` menyematkan keduanya dalam base64.
-- Video otomatis pause saat tab disembunyikan (`visibilitychange`), saat hero keluar layar (`IntersectionObserver`), saat benchmark CPU/GPU berjalan, dan disembunyikan saat `prefers-reduced-motion: reduce` aktif.
+- Video otomatis pause saat tab disembunyikan (`visibilitychange`), saat hero keluar layar (`IntersectionObserver`), saat benchmark CPU/GPU berjalan, dan disembunyikan saat `prefers-reduced-motion: reduce` aktif, ditambah tombol pause/play manual `44x44` di kiri atas hero (tersimpan di `localStorage`).
+- Peringatan suhu baterai visual di Overview dan Power (`40.0 C` hangat, `43.0 C` tinggi) serta audit sysctl keamanan di `e404 check` / `Run check`.
+- Polling adaptif (`2.5s` di Overview/Network/Power, `6s` di Display/Updates/Benchmark idle atau baterai di bawah `20%` tanpa cas) agar lebih hemat wakeup CPU dan log `ksu fd`.
 - Grid aksi cepat 2x2 di bagian atas Beranda (`Cek sistem`, `Ekspor log`, `Update`, `Muat ulang`).
 - Bilah navigasi bawah liquid-glass (`6` tab ikon dan label dengan indikator kapsul aktif) dan toast mengambang (`border-radius: 14px`) di atas bilah tersebut (total `2` permukaan `backdrop-filter`).
 - Tema gelap arang hangat dengan aksen magenta sakura dan tema terang rose-alabaster yang serasi dengan banner, slider range kustom, baris 4 kolom untuk `page-cluster` (`0`-`3`), serta timeline commit vertikal di tab Update.
-- Label tab bawah dan tombol diringkas di seluruh 12 bahasa (`285` key per bahasa) agar tidak terpotong di layar sempit.
+- Label tab bawah dan tombol diringkas di seluruh 12 bahasa (`289` key per bahasa) agar tidak terpotong di layar sempit.
 - Optimisasi pengurangan stutter: `blur(8px) saturate(135%)` dibatasi 2 permukaan, posisi `translate3d` (`will-change: transform` hanya di dock bawah), `contain: layout paint style`, `touch-action: manipulation`, transisi tab `70ms`, cache `Intl.DateTimeFormat`, `chartCache` yang melewati gambar ulang SVG bila titik tidak berubah, dan cache `lastCompatKey`.
 
 ### Ringkasan 6 tab
@@ -127,9 +129,18 @@ Header memakai banner bergerak `E404` dengan warna yang senada dengan tema:
 - Benchmark: uji throttling CPU dan GPU lewat browser.
 - Updates: membaca feed statis `update.json` (fallback ke API GitHub), tombol salin SHA-256, dan commit terbaru `main-susfs` dalam tampilan timeline vertikal.
 
-Mendukung mode gelap/terang dan 12 bahasa (`285` key per bahasa).
+Mendukung mode gelap/terang dan 12 bahasa (`289` key per bahasa).
 
 ## Changelog terbaru
+
+### `WebUI-v8.2` (modul WebUI mandiri dan CI)
+
+- `module_update.json` sekarang mengarahkan `changelog` ke [module_changelog.md](../module_changelog.md) supaya popup Update di BakaSU hanya menampilkan changelog modul, bukan seluruh README.
+- Menambahkan tombol pause/play manual `44x44` untuk `banner.mp4` di kiri atas hero (disimpan di `localStorage`), memperkuat kontras scrim bawah hero, dan menambah gaya pill `danger` di mode gelap/terang.
+- Menambahkan badge dan peringatan suhu baterai (`40.0 C` hangat, `43.0 C` tinggi) di Overview dan Power, serta baris `SecCtl` (`unpriv_bpf_disabled`, `kptr_restrict`, `dmesg_restrict`, `perf_event_paranoid`, `ptrace_scope`) pada `e404 check` dan `Run check`.
+- Memakai polling adaptif (`2.5s` tab aktif, `6s` Display/Updates/Benchmark idle atau baterai di bawah `20%` tanpa cas) dan memperketat izin `/data/adb/e404_boot.conf` ke `0600` (backup `Download/` tetap `0644`).
+- Menambahkan `scripts/apply_ksu_susfs_patch.sh` di `compile.sh` dan `.github/workflows/build.yml` agar fix `susfs_add_sus_type()` Linux 4.14 ikut terpasang pada clone baru dan CI tanpa menyentuh upstream `Baka-SU/BakaSU`.
+- Menambahkan cek paritas `i18n.js` 12 bahasa (`289` key) dan job `detect-changes` di `.github/workflows/build.yml` agar push docs/WebUI tidak memicu build ulang kernel.
 
 ### `WebUI-v8.1` (modul WebUI mandiri)
 

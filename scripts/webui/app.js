@@ -317,8 +317,8 @@
     cake_st: "builtin",
     iface: "wlan0",
     ip4: "192.168.1.42",
-    mod_ver: "v8.1",
-    mod_code: "81",
+    mod_ver: "v8.2",
+    mod_code: "82",
     k_variant: "BPF",
     k_build: "Neutron Clang 24.0.0",
     net_raw: "qdisc mq 0: root|qdisc fq_codel 0: parent :1",
@@ -537,6 +537,7 @@
       const key = el.getAttribute("data-i18n-placeholder");
       if (key) el.setAttribute("placeholder", t(key));
     });
+    renderHeroVidBtn();
     const liveBtn = document.getElementById("btn-live");
     if (liveBtn) liveBtn.textContent = liveEnabled ? t("liveOn") : t("liveOff");
     const refBtn = document.getElementById("btn-refresh");
@@ -1043,10 +1044,10 @@
       const tipDis = t("compatDisabledToast");
       const verTag = byId("brand-ver-tag");
       if (verTag) {
-        if (!hasBridge()) setText(verTag, "v8.1");
+        if (!hasBridge()) setText(verTag, "v8.2");
         else if (compat.isR8) setText(verTag, "R8");
         else if (compat.isE404) setText(verTag, "<R8");
-        else setText(verTag, "v8.1");
+        else setText(verTag, "v8.2");
       }
       const compatBanner = byId("compat-banner");
       if (compatBanner) {
@@ -1178,10 +1179,31 @@
     setControlDisabled(btnRecompHuge, !recompAvail || recompBusy, !recompAvail ? t("zramRecompUnavailable") : "");
 
     const cap = s.bat_cap || "--";
-    const tempC = s.bat_temp ? (parseInt(s.bat_temp, 10) / 10).toFixed(1) : "--";
+    const tempNum = s.bat_temp ? parseInt(s.bat_temp, 10) / 10 : NaN;
+    const tempC = !Number.isNaN(tempNum) ? tempNum.toFixed(1) : "--";
     const voltMv = s.bat_volt ? Math.round(parseInt(s.bat_volt, 10) / 1000) : "--";
     setText(byId("val-bat-main"), cap + "% (" + bStat + ")");
-    setText(byId("val-bat-detail"), tempC + " C | " + voltMv + " mV | " + currMa + " mA");
+    setText(byId("val-bat-detail"), voltMv + " mV | " + currMa + " mA");
+    const batTempTone = !Number.isNaN(tempNum) ? (tempNum >= 43 ? "danger" : tempNum >= 40 ? "warn" : "ok") : "neutral";
+    const badgeBatTemp = byId("badge-bat-temp");
+    if (badgeBatTemp) {
+      setText(badgeBatTemp, tempC + " C");
+      if (badgeBatTemp.getAttribute("data-tone") !== batTempTone) badgeBatTemp.setAttribute("data-tone", batTempTone);
+    }
+    const alertBatTemp = byId("alert-bat-temp");
+    if (alertBatTemp) {
+      const showTempAlert = batTempTone === "warn" || batTempTone === "danger";
+      alertBatTemp.hidden = !showTempAlert;
+      if (showTempAlert) {
+        if (alertBatTemp.getAttribute("data-tone") !== batTempTone) alertBatTemp.setAttribute("data-tone", batTempTone);
+        const tpl = batTempTone === "danger" ? t("batTempDanger") : t("batTempWarn");
+        setText(alertBatTemp, formatTemplate(tpl, { temp: tempC }));
+      }
+    }
+    const wantPollMs = getDesiredPollIntervalMs();
+    if (liveEnabled && hasBridge() && !document.hidden && wantPollMs !== activePollMs) {
+      startPolling();
+    }
 
     const effProf = resolveLocked("fas_prof", s.fas_prof);
     let prof = "custom";
@@ -2901,7 +2923,7 @@
     }
 
     if (hasBridge() && inst.compat && !inst.compat.isR8) {
-      verdictMsg += " " + formatTemplate(t("updKernelMismatch"), { mod: inst.modVer || "v8.1", kernel: inst.tag });
+      verdictMsg += " " + formatTemplate(t("updKernelMismatch"), { mod: inst.modVer || "v8.2", kernel: inst.tag });
     }
 
     if (valLat) valLat.textContent = latestCell;
@@ -3196,6 +3218,7 @@
       } else if (tab && tab.id === "tab-network" && hasBridge()) {
         refreshTelemetry(true);
       }
+      startPolling();
       if (focusTab) tab.focus();
     }
     activateTabFn = activateTab;
@@ -3821,14 +3844,32 @@
     document.getElementById("btn-upd-retry").addEventListener("click", () => checkGithubUpdates(true));
   }
 
+  let activePollMs = 0;
+
+  function getDesiredPollIntervalMs() {
+    const batPct = parseInt(currentState.bat_cap, 10);
+    const lowBatDischarging = !Number.isNaN(batPct) && batPct > 0 && batPct < 20 && currentState.bat_stat !== "Charging";
+    const calmTab = activePanelId === "panel-display" || activePanelId === "panel-updates" || (activePanelId === "panel-benchmark" && !benchState.cpu.running && !benchState.gpu.running);
+    return lowBatDischarging || calmTab ? 6000 : 2500;
+  }
+
   function startPolling() {
+    const wantMs = getDesiredPollIntervalMs();
+    if (!liveEnabled || !hasBridge() || document.hidden) {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      activePollMs = 0;
+      return;
+    }
+    if (pollTimer && activePollMs === wantMs) return;
     if (pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
     }
-    if (liveEnabled && hasBridge() && !document.hidden) {
-      pollTimer = setInterval(() => refreshTelemetry(false), 2000);
-    }
+    activePollMs = wantMs;
+    pollTimer = setInterval(() => refreshTelemetry(false), wantMs);
   }
 
   window.addEventListener("error", () => {
@@ -3857,22 +3898,41 @@
 
   let heroVideoVisible = true;
   let heroReducedMotion = false;
+  let heroUserPaused = false;
+
+  function renderHeroVidBtn() {
+    const btn = byId("btn-hero-vid");
+    const icon = byId("icon-hero-vid");
+    if (!btn) return;
+    const paused = Boolean(heroUserPaused);
+    btn.setAttribute("aria-pressed", paused ? "true" : "false");
+    const lbl = paused ? t("videoPlayAria") : t("videoPauseAria");
+    btn.setAttribute("aria-label", lbl);
+    btn.setAttribute("title", lbl);
+    if (icon) {
+      icon.innerHTML = paused
+        ? '<polygon points="7 5 19 12 7 19 7 5"/>'
+        : '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>';
+    }
+  }
 
   function syncHeroVideo() {
     const vid = byId("hero-video");
     if (!vid) return;
     const benchBusy = Boolean((benchState.cpu && benchState.cpu.running) || (benchState.gpu && benchState.gpu.running));
-    const shouldPlay = !document.hidden && heroVideoVisible && !heroReducedMotion && !benchBusy;
+    const shouldPlay = !document.hidden && heroVideoVisible && !heroReducedMotion && !heroUserPaused && !benchBusy;
     if (shouldPlay) {
       try {
         vid.muted = true;
         const p = vid.play();
         if (p && typeof p.catch === "function") p.catch(() => {});
       } catch (_) {}
+      if (!heroReducedMotion && vid.readyState >= 2) vid.classList.add("is-playing");
     } else {
       try {
         vid.pause();
       } catch (_) {}
+      if (heroReducedMotion || heroUserPaused) vid.classList.remove("is-playing");
     }
   }
 
@@ -3880,16 +3940,26 @@
     const vid = byId("hero-video");
     if (!vid) return;
     vid.muted = true;
+    heroUserPaused = safeGetStorage("e404_video_paused") === "1";
     const mql = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
     heroReducedMotion = Boolean(mql && mql.matches);
     const markReady = () => {
-      if (!heroReducedMotion && vid.readyState >= 2) vid.classList.add("is-playing");
+      if (!heroReducedMotion && !heroUserPaused && vid.readyState >= 2) vid.classList.add("is-playing");
     };
     vid.addEventListener("loadeddata", markReady);
     vid.addEventListener("playing", markReady);
     vid.addEventListener("error", () => {
       vid.classList.remove("is-playing");
     });
+    const vidBtn = byId("btn-hero-vid");
+    if (vidBtn) {
+      vidBtn.addEventListener("click", () => {
+        heroUserPaused = !heroUserPaused;
+        safeSetStorage("e404_video_paused", heroUserPaused ? "1" : "0");
+        renderHeroVidBtn();
+        syncHeroVideo();
+      });
+    }
     if (mql) {
       const onMotion = (ev) => {
         heroReducedMotion = Boolean(ev.matches);
@@ -3908,6 +3978,7 @@
       }, { threshold: 0.05 });
       io.observe(heroEl);
     }
+    renderHeroVidBtn();
     syncHeroVideo();
   }
 
